@@ -28,6 +28,12 @@ extends Node2D
 ## Raises the effective lever arm toward the tip: 0 uses the contact point, 1 uses the tip.
 @export_range(0.0, 1.0, 0.01) var power_equalization: float = 0.5
 
+@export_group("Shot Effect")
+## 根元で打球したときのノックバック有効時間。
+@export_range(0.0, 1.0, 0.01, "suffix:s") var root_knockback_window: float = 0.25
+## 先端で打球したときのノックバック有効時間。
+@export_range(0.0, 1.0, 0.01, "suffix:s") var tip_knockback_window: float = 0.25
+
 @export_group("Restitution")
 @export_range(0.0, 1.0, 0.01) var restitution: float = 0.1
 
@@ -142,6 +148,10 @@ func shot_velocity(incoming: Vector2, hit: Dictionary, direction: Vector2) -> Ve
 func shot_direction(contact_ratio: float, side: int) -> Vector2:
 	var angle := lerpf(root_angle, tip_angle, clampf(contact_ratio, 0.0, 1.0))
 	return Vector2.UP.rotated(deg_to_rad(angle * (1.0 if side == 0 else -1.0)))
+
+
+func knockback_window_for(contact_ratio: float) -> float:
+	return lerpf(root_knockback_window, tip_knockback_window, clampf(contact_ratio, 0.0, 1.0))
 
 
 func _outward_direction(contact_ratio: float, side: int, normal: Vector2) -> Vector2:

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://main/main.tscn" id="1_main"]
+
+[node name="CollisionOverlayExperiment" instance=ExtResource("1_main")]
+
+[node name="InspectionCamera" type="Camera2D" parent="." unique_id=604973146]
+position = Vector2(960, 555)
+zoom = Vector2(0.9, 0.9)
+process_callback = 0

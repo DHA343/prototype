@@ -8,6 +8,11 @@ signal sound_requested(request: SoundRequest)
 
 enum ExitReason { KILLED, ESCAPED }
 
+enum BallHitReaction {
+	STAGGER,
+	KNOCKBACK,
+}
+
 const MAX_CONTACTS: int = 8
 
 @export_group("Body")
@@ -24,6 +29,8 @@ const MAX_CONTACTS: int = 8
 
 @export_group("Combat")
 @export_range(1.0, 1000.0, 1.0) var max_health: float = 100.0
+## 自力で穴へ進むのを止める時間。
+@export_range(0.0, 1.0, 0.01, "suffix:s") var stagger_duration: float = 0.2
 @export_range(0.0, 1.0, 0.01) var knockback_resistance: float = 0.0
 @export_range(0.0, 15000.0, 30.0, "suffix:px/s") var max_knockback: float = 3600.0
 @export_range(0.01, 2.0, 0.01, "suffix:s") var knockback_duration: float = 0.24
@@ -47,6 +54,7 @@ var _path_index: int = 0
 var _path_revision: int = -1
 var _repath_remaining: float = 0.0
 var _movement_velocity: Vector2 = Vector2.ZERO
+var _stagger_remaining: float = 0.0
 var _knockback_initial: Vector2 = Vector2.ZERO
 var _knockback_elapsed: float = 0.0
 var _spawn_elapsed: float = 0.0
@@ -78,17 +86,10 @@ func prepare(delta: float) -> void:
 	if not active:
 		return
 	_advance_presentation(delta)
-	_repath_remaining -= delta
-	if _routes != null and (_repath_remaining <= 0.0 or _path_revision != _routes.revision):
-		_path = _routes.path_from(global_position, radius)
-		_path_index = 0
-		_path_revision = _routes.revision
-		_repath_remaining = repath_interval
-	while _path_index < _path.size() and global_position.distance_to(_path[_path_index]) < 3.0:
-		_path_index += 1
-	var desired := Vector2.ZERO
-	if _path_index < _path.size():
-		desired = global_position.direction_to(_path[_path_index]) * move_speed
+	if _stagger_remaining > 0.0:
+		_stagger_remaining = maxf(0.0, _stagger_remaining - delta)
+		return
+	var desired := _route_velocity(delta)
 	_movement_velocity = _movement_velocity.move_toward(desired, acceleration * delta)
 
 
@@ -121,22 +122,38 @@ func knockback_velocity() -> Vector2:
 	return _knockback_initial * ratio * ratio
 
 
-func receive_hit(amount: float, point: Vector2, impulse: Vector2) -> void:
-	if not active or _spawn_elapsed < grow_duration:
+func receive_ball_hit(
+	amount: float, point: Vector2, impulse: Vector2, reaction: BallHitReaction,
+) -> void:
+	var staggers := reaction == BallHitReaction.STAGGER
+	if not receive_hit(amount, point, impulse, not staggers):
 		return
+	_stagger_remaining = stagger_duration if staggers else 0.0
+	if _stagger_remaining > 0.0:
+		_movement_velocity = Vector2.ZERO
+		_repath_remaining = 0.0
+
+
+func receive_hit(
+	amount: float, point: Vector2, impulse: Vector2, applies_knockback: bool = true,
+) -> bool:
+	if not active or _spawn_elapsed < grow_duration:
+		return false
 	current_health = maxf(0.0, current_health - maxf(amount, 0.0))
-	var impulse_velocity := impulse * (1.0 - knockback_resistance)
-	_knockback_initial = (knockback_velocity() + impulse_velocity).limit_length(max_knockback)
-	_knockback_elapsed = 0.0
+	if applies_knockback:
+		var impulse_velocity := impulse * (1.0 - knockback_resistance)
+		_knockback_initial = (knockback_velocity() + impulse_velocity).limit_length(max_knockback)
+		_knockback_elapsed = 0.0
 	_spawn_elapsed = grow_duration
 	_visual_scale = 1.0 + hit_scale_pull
 	_spring_velocity = 0.0
 	queue_redraw()
-	damaged.emit(amount, point, _knockback_initial)
+	damaged.emit(amount, point, _knockback_initial if applies_knockback else Vector2.ZERO)
 	if current_health <= 0.0:
 		if death_cue != null:
 			sound_requested.emit(SoundRequest.new(death_cue, global_position, self))
 		finish(ExitReason.KILLED)
+	return true
 
 
 func finish(reason: ExitReason) -> void:
@@ -147,6 +164,20 @@ func finish(reason: ExitReason) -> void:
 	visible = false
 	removed.emit(self, reason)
 	queue_free()
+
+
+func _route_velocity(delta: float) -> Vector2:
+	_repath_remaining -= delta
+	if _routes != null and (_repath_remaining <= 0.0 or _path_revision != _routes.revision):
+		_path = _routes.path_from(global_position, radius)
+		_path_index = 0
+		_path_revision = _routes.revision
+		_repath_remaining = repath_interval
+	while _path_index < _path.size() and global_position.distance_to(_path[_path_index]) < 3.0:
+		_path_index += 1
+	if _path_index < _path.size():
+		return global_position.direction_to(_path[_path_index]) * move_speed
+	return Vector2.ZERO
 
 
 func _advance_presentation(delta: float) -> void:

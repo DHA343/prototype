@@ -806,20 +806,25 @@ func _ray(start: Vector2, end: Vector2) -> Dictionary:
 
 func _test_bumper_missiles(bumper: PinballBumper) -> void:
 	var launcher := _main.launcher
-	_check(launcher.missile_scene == preload("res://missiles/homing_1.tscn"),
-		"The playfield launcher uses Homing 1")
-	launcher.volley_size = 2
+	_check(launcher.missile_scene == preload("res://missiles/homing_2.tscn"),
+		"The playfield launcher uses Homing 2")
 	var point := bumper.global_position + Vector2(0.0, -bumper.radius)
-	bumper.hit(point)
+	var enemy := Enemy.new()
+	bumper.hit(point, enemy)
+	launcher.advance(0.0, _main.enemies)
+	_check(launcher.get_child_count() == 0, "An enemy bumper hit does not fire missiles")
+	enemy.free()
+	bumper.hit(point, _ball)
 	launcher.advance(0.0, _main.enemies)
 	var missiles := launcher.get_children()
-	_check(missiles.size() == 2, "A bumper hit fires the configured volley in one step")
+	_check(missiles.size() == 2, "A ball bumper hit fires two missiles in one step")
 	for child: Node in missiles:
 		var missile := child as Projectile
 		_check(missile != null and missile.global_position.is_equal_approx(bumper.global_position)
-			and missile.penetration_limit == 5
+			and is_equal_approx(missile.damage, 5.0) and missile.piercing
+			and missile.penetration_limit == -1
 			and missile._remaining_penetrations == missile.penetration_limit,
-			"Each missile starts at the bumper center with the configured penetration limit")
+			"Each missile starts at the bumper center with 5 damage and unlimited penetrations")
 	launcher.free()
 	bumper.hit(point)
 	_main.advance(TEST_STEP)

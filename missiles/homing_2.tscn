@@ -7,7 +7,7 @@
 script = ExtResource("2")
 hit_radius = 18.0
 lifetime = 3.0
-damage = 10.0
+damage = 5.0
 piercing = true
 tint = Color(0.9137255, 0.09803922, 1, 1)
 

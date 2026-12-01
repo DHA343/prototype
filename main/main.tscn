@@ -18,10 +18,27 @@
 [ext_resource type="PackedScene" path="res://pinball/flipper.tscn" id="16_flipper"]
 [ext_resource type="PackedScene" path="res://missiles/launcher.tscn" id="17_launcher"]
 [ext_resource type="Script" uid="uid://b5sv3n6bxuavn" path="res://debug/enemy_summon.gd" id="18_debug_summon"]
-[ext_resource type="PackedScene" uid="uid://dxbft15n8ggpy" path="res://missiles/homing_1.tscn" id="19_homing"]
+[ext_resource type="PackedScene" path="res://missiles/homing_2.tscn" id="19_homing"]
+[ext_resource type="Script" uid="uid://c2u5qrf72mtbb" path="res://pinball/ball_trail.gd" id="20_trail"]
+[ext_resource type="Script" uid="uid://by24etl70605d" path="res://pinball/ball_visual.gd" id="21_visual"]
+[ext_resource type="Material" uid="uid://cy3c208ylouii" path="res://pinball/silver_band.tres" id="22_band"]
+[ext_resource type="Script" uid="uid://cfcdvhlljdv8f" path="res://pinball/ball_outline.gd" id="23_outline"]
+[ext_resource type="Shader" uid="uid://dj0yhpolusyxb" path="res://pinball/ball_trail.gdshader" id="24_trail_shader"]
+[ext_resource type="Script" uid="uid://b2vmsfy0r20hs" path="res://debug/collision_overlay.gd" id="25_collision_overlay"]
+[ext_resource type="PackedScene" path="res://debug/key_guide.tscn" id="26_key_guide"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_piupu"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_n53tw"]
 radius = 24.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
+shader = ExtResource("24_trail_shader")
+shader_parameter/edge_color_end = 0.75
+
+[sub_resource type="Gradient" id="Gradient_trail"]
+colors = PackedColorArray(0.38431373, 0.92941177, 0.8627451, 1, 0.43137255, 0.65882355, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_trail"]
+gradient = SubResource("Gradient_trail")
 
 [node name="Main" type="Node2D" unique_id=2043606413]
 script = ExtResource("1_main")
@@ -47,6 +64,8 @@ wall_restitution = 0.45
 script = ExtResource("15_flippers")
 swing_angle = 18.0
 raise_speed = 600.0
+root_knockback_window = 0.38
+tip_knockback_window = 0.38
 pass_until_descending = true
 
 [node name="LeftFlipper" parent="Playfield/Flippers" unique_id=472308079 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
@@ -69,12 +88,35 @@ script = ExtResource("3_ball")
 radius = 24.0
 gravity = 1500.0
 max_speed = 3600.0
+pierces_enemies = true
 damage = 50.0
 hit_sound = ExtResource("8_sound")
+aura_color = Color(0.38431373, 0.92941177, 0.8627451, 1)
 metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Ball" unique_id=1980512776]
-shape = SubResource("CircleShape2D_piupu")
+shape = SubResource("CircleShape2D_n53tw")
+
+[node name="Outline" type="Node2D" parent="Playfield/Ball" unique_id=2113491907]
+script = ExtResource("23_outline")
+radius = 24.0
+tint = Color(0.38431373, 0.92941177, 0.8627451, 1)
+
+[node name="Sphere" type="Node2D" parent="Playfield/Ball" unique_id=1266069448]
+material = ExtResource("22_band")
+script = ExtResource("21_visual")
+radius = 24.0
+knockback_color = Color(0.96, 0.18, 0.2, 1)
+
+[node name="Trail" type="Line2D" parent="Playfield/Ball" unique_id=1772912489]
+top_level = true
+z_index = -1
+material = SubResource("ShaderMaterial_trail")
+texture = SubResource("GradientTexture1D_trail")
+texture_mode = 2
+joint_mode = 2
+script = ExtResource("20_trail")
+width_scale = 1.1
 
 [node name="Bumper" parent="Playfield" unique_id=721098814 instance=ExtResource("4_bumper")]
 position = Vector2(705, 288)
@@ -88,6 +130,7 @@ radius = 60.0
 
 [node name="MissileLauncher" parent="Playfield" unique_id=2131053223 instance=ExtResource("17_launcher")]
 missile_scene = ExtResource("19_homing")
+volley_size = 2
 spread = 180.0
 shot_interval = 0.0
 minimum_launch_speed = 60.0
@@ -104,6 +147,14 @@ spawner = NodePath("../../EnemySpawner")
 [node name="ShotGuide" type="Node2D" parent="Playfield" unique_id=1909654514 node_paths=PackedStringArray("lab")]
 script = ExtResource("14_guide")
 lab = NodePath("../..")
+
+[node name="CollisionOverlay" type="Node2D" parent="Playfield" unique_id=364342328 node_paths=PackedStringArray("boundary_visual", "enemy_visuals")]
+visible = false
+visibility_layer = 2
+z_index = 100
+script = ExtResource("25_collision_overlay")
+boundary_visual = NodePath("../Boundary")
+enemy_visuals = NodePath("../../Enemies")
 
 [node name="Enemies" type="Node2D" parent="." unique_id=1405321490]
 
@@ -123,6 +174,7 @@ script = ExtResource("13_crowd")
 script = ExtResource("5_audio")
 
 [node name="PostProcessing" parent="." unique_id=83329764 instance=ExtResource("6_post")]
-enabled = false
+
+[node name="DebugKeys" parent="." instance=ExtResource("26_key_guide")]
 
 [connection signal="bumper_hit" from="." to="Playfield/MissileLauncher" method="fire_from"]

@@ -42,6 +42,7 @@ func _run() -> void:
 	await _test_walls_and_crowd()
 	await _test_flippers()
 	await _test_combat()
+	await _test_piercing()
 	await _test_spawn_clock()
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
@@ -224,6 +225,8 @@ func _test_flippers() -> void:
 
 func _test_combat() -> void:
 	var base_damage := _lab.ball.damage
+	var base_pierces_enemies := _lab.ball.pierces_enemies
+	_lab.ball.pierces_enemies = false
 	_lab.ball.damage = 10.0
 	var enemy := _add(Vector2(960.0, 720.0))
 	enemy.move_speed = 0.0
@@ -235,7 +238,9 @@ func _test_combat() -> void:
 	_lab.ball.advance(0.02)
 	_check(absf(_lab.ball.velocity.y + 960.0) < 1.0, "Ball reflects from the enemy")
 	_check(absf(enemy.current_health - 88.0) < 0.01, "Damage includes base and ball-speed terms")
-	_check(absf(enemy.knockback_velocity().y - 540.0) < 0.01, "Knockback includes base and ball-speed terms")
+	_check(enemy.knockback_velocity() == Vector2.ZERO, "An ordinary ball hit applies no impulse")
+	_check(is_equal_approx(enemy._stagger_remaining, enemy.stagger_duration),
+		"An ordinary ball hit starts stagger")
 	for _step in 12:
 		_lab.ball.advance(TEST_STEP)
 	_check(hits[0] == 1, "A continuous contact does not damage repeatedly")
@@ -263,6 +268,25 @@ func _test_combat() -> void:
 	_lab.ball.advance(0.02)
 	_check(not lethal.active and _lab.ball.velocity.y < -300.0, "A lethal contact still reflects the ball")
 	_lab.ball.damage = base_damage
+	_lab.ball.pierces_enemies = base_pierces_enemies
+	await _clear()
+	_lab.place_ball(Vector2(1800.0, 90.0))
+
+
+func _test_piercing() -> void:
+	_check(_lab.ball.pierces_enemies, "Main enables piercing")
+	var first := _add(Vector2(780.0, 700.0))
+	var second := _add(Vector2(900.0, 700.0))
+	for enemy: Enemy in [first, second]:
+		enemy.move_speed = 0.0
+		enemy.prepare(0.2)
+	_lab.place_ball(Vector2(675.0, 700.0), Vector2.RIGHT * 900.0)
+	_lab.advance(0.3)
+	_check(_lab.ball.velocity.is_equal_approx(Vector2.RIGHT * 900.0), "Piercing preserves ball velocity")
+	for enemy: Enemy in [first, second]:
+		_check(is_equal_approx(enemy.current_health, 48.5), "Piercing hits each enemy once")
+		_check(is_equal_approx(enemy._stagger_remaining, enemy.stagger_duration),
+			"An ordinary piercing hit applies stagger")
 	await _clear()
 	_lab.place_ball(Vector2(1800.0, 90.0))
 
