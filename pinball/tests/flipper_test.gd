@@ -18,7 +18,7 @@ func _run() -> void:
 	(_main.get_node("EnemySpawner") as EnemySpawner).enabled = false
 	root.add_child(_main)
 	_main.set_physics_process(false)
-	_main.get_node("Playfield/ShotGuide").set_physics_process(false)
+	_main.get_node("LowResolutionLayer/ShotGuide").set_physics_process(false)
 	_flippers = _main.flippers
 	await physics_frame
 	await physics_frame
@@ -31,6 +31,7 @@ func _run() -> void:
 	await _test_shared_motion()
 	_test_prediction()
 	await _test_prediction_blockers()
+	_test_contact_selection()
 
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
@@ -123,15 +124,16 @@ func _for_face(table: TableFlipper, center: Vector2, top: bool) -> Dictionary:
 
 func _test_recorded_contacts() -> void:
 	var motion := _make_mover(6.0)
-	motion.body.collision_mask = 0
-	# separation_response.json, moving_edges 96: shallow tip normal used to reject the shot.
+	_exclude_board(motion.body)
+	var exceptions := motion.body.get_collision_exceptions()
+	# separation_response.json の moving_edges 96。先端の浅い角度の法線により、以前は打球が無効になっていた。
 	_place_mover(motion, 6.0, Vector2(922.766846, 1046.035522), Vector2(-230.652542, 191.831711))
 	_advance_mover(motion, 1.0 / 30.0, true, false)
 	_check_first(motion, Vector2(918.000061, 1047.448242), Vector2(0.965009, -0.262216),
 		Vector2(542.748901, -648.293152), Vector2(1.377677, -0.374348))
 	_check(_flippers.is_target_disabled(motion.body.get_instance_id()), "Endpoint shot starts guard 3")
 
-	# Force an inward direction for the same contact and preserve the powered physical response.
+	# 同じ接触で打球方向を強制的に内向きにし、駆動による物理応答が維持されることを確認する。
 	_main.reset_ball()
 	_flippers.root_angle = -70.0
 	_flippers.tip_angle = -70.0
@@ -149,7 +151,7 @@ func _test_recorded_contacts() -> void:
 	_flippers.root_angle = -20.0
 	_flippers.tip_angle = 40.0
 
-	# separation_response.json, moving_edges 1885: returning right underside.
+	# separation_response.json の moving_edges 1885。戻り動作中の右フリッパーの下面。
 	_main.reset_ball()
 	_flippers.advance(0.03, true, true)
 	_place_mover(motion, 36.0, Vector2(1131.757080, 1152.048462), Vector2(0, -3600))
@@ -159,7 +161,7 @@ func _test_recorded_contacts() -> void:
 	_check(not _flippers.is_target_disabled(motion.body.get_instance_id()),
 		"Underside reflection does not start guard 3")
 
-	# separation_response.json, moving_edges 1107: same returning plate recontacts in one update.
+	# separation_response.json の moving_edges 1107。戻り動作中の同じフリッパーに1回の更新で再接触する。
 	_main.reset_ball()
 	_flippers.advance(0.03, true, true)
 	_place_mover(motion, 6.0, Vector2(929.868225, 953.314514), Vector2(-2373.645020, 2706.623535))
@@ -169,14 +171,14 @@ func _test_recorded_contacts() -> void:
 		_check(contact.get("normal_separation", false),
 			"A separated recontact in the same update can use normal separation")
 
-	# separation_diagnostics.json, first overlap: retain the upward separation.
+	# separation_diagnostics.json の最初の重なり。上向きにめり込みを解消する挙動を維持する。
 	_main.reset_ball()
 	_place_mover(motion, 6.0, Vector2(789.299866, 1020.248047), Vector2.ZERO)
 	_advance_mover(motion, 1.0 / 60.0, true, true)
 	_check_first(motion, Vector2(788.242920, 1025.950928), Vector2(0.182232, -0.983256),
 		Vector2(395.956360, -2245.582520), Vector2(0, -0.353711))
 
-	# separation_view.json, B scene 5: an overlap already present on guard release.
+	# separation_view.json の B scene 5。ガード解除時点ですでに重なっている。
 	_main.reset_ball()
 	_flippers.advance(1.0 / 60.0, true, true)
 	_place_mover(motion, 24.0, Vector2(917.509277, 1040.346924), Vector2(1705.959473, 1855.074463))
@@ -189,7 +191,8 @@ func _test_recorded_contacts() -> void:
 			"Guard release with starting overlap retains the upward correction")
 		_check(not hit.guarded and (hit.outgoing as Vector2).is_equal_approx(hit.incoming),
 			"Guard releases before the existing overlap is recovered")
-	_check(motion.body.get_collision_exceptions().is_empty(), "Temporary sweep and guard exceptions are removed")
+	_check(motion.body.get_collision_exceptions() == exceptions,
+		"Temporary sweep and guard exceptions are removed")
 	motion.body.free()
 
 
@@ -255,7 +258,8 @@ func _test_shared_motion() -> void:
 		"Guarded upward targets pass through a plate without recovery")
 	_check(first.body.get_collision_exceptions().is_empty()
 		and other.body.get_collision_exceptions().is_empty(), "Guard keeps exceptions local to the update")
-	_check(_flippers.items[0].collision_layer == 2 and _flippers.items[1].collision_layer == 2,
+	_check(_flippers.items[0].collision_layer == CollisionLayers.PLAYFIELD
+		and _flippers.items[1].collision_layer == CollisionLayers.PLAYFIELD,
 		"Per-target guard preserves both collision layers")
 
 	first.gravity = 1500.0
@@ -276,13 +280,13 @@ func _test_shared_motion() -> void:
 func _test_native_then_sweep() -> void:
 	_main.reset_ball()
 	var motion := _make_mover(6.0)
-	motion.body.collision_mask = 8
+	_exclude_board(motion.body)
 	var table := _flippers.items[0] as TableFlipper
 	var points := table.world_polygon_at(table.global_transform)
 	var normal := (points[1] - points[0]).orthogonal().normalized()
 	var start := points[0].lerp(points[1], 0.55) + normal * 23.0
 	_place_mover(motion, 6.0, start, normal * 1800.0)
-	var wall := _make_wall(start + normal * 14.0, normal, 8)
+	var wall := _make_wall(start + normal * 14.0, normal)
 	await physics_frame
 	var delta := 1.0 / 60.0
 	var swings := _flippers.plan_motion(true, false)
@@ -306,7 +310,7 @@ func _test_native_then_sweep() -> void:
 
 func _test_prediction() -> void:
 	var ball := _main.ball
-	var guide := _main.get_node("Playfield/ShotGuide")
+	var guide := _main.get_node("LowResolutionLayer/ShotGuide")
 	_main.reset_ball()
 	ball.gravity = 0.0
 	for side: int in 2:
@@ -370,13 +374,19 @@ func _test_prediction_blockers() -> void:
 	var velocity := -normal * 2600.0
 	_main.place_ball(start, velocity)
 	_check(_main.predict_shot() != Vector2.ZERO, "Blocker fixture has a shot on an open path")
+	ball.collision_mask = 0
+	_check(_main.predict_shot() == Vector2.ZERO, "A masked flipper cannot be predicted")
+	ball.collision_mask = CollisionLayers.PLAYFIELD
+	table.add_collision_exception_with(ball)
+	_check(_main.predict_shot() == Vector2.ZERO, "A reverse collision exception hides the guide")
+	table.remove_collision_exception_with(ball)
 
-	var wall := _make_wall(start - normal * 34.0, normal, 2)
+	var wall := _make_wall(start - normal * 34.0, normal)
 	await physics_frame
 	_check(_main.predict_shot() == Vector2.ZERO, "A wall reached before the flipper hides the guide")
 	wall.free()
 
-	var bumper := _main.get_node("Playfield/Bumper") as PinballBumper
+	var bumper := _main.get_node("LowResolutionLayer/Bumper") as PinballBumper
 	var old_position := bumper.global_position
 	bumper.radius = 18.0
 	bumper.global_position = start - normal * 45.0
@@ -387,36 +397,59 @@ func _test_prediction_blockers() -> void:
 	var enemy := preload("res://enemies/enemy.tscn").instantiate() as Enemy
 	_main.get_node("Enemies").add_child(enemy)
 	enemy.radius = 12.0
-	enemy.collision_layer = 4
 	enemy.global_position = start - normal * 39.0
 	await physics_frame
-	_check(_main.predict_shot() == Vector2.ZERO, "An Enemy reached before the flipper hides the guide")
+	_check(_main.predict_shot() != Vector2.ZERO, "An Enemy before the flipper leaves the guide visible")
 	enemy.free()
 	_check(_main.predict_shot() != Vector2.ZERO, "Removing the blockers restores the directed shot")
 
 
-func _make_wall(point: Vector2, normal: Vector2, layer: int) -> StaticBody2D:
+func _test_contact_selection() -> void:
+	var motion := _make_mover(6.0)
+	var table := _flippers.items[0]
+	var start := Vector2(922.766846, 1046.035522)
+	var velocity := Vector2(-230.652542, 191.831711)
+	for mode: int in 3:
+		_main.reset_ball()
+		_place_mover(motion, 6.0, start, velocity)
+		match mode:
+			0:
+				motion.body.collision_mask = 0
+			1:
+				motion.body.collision_mask = CollisionLayers.PLAYFIELD
+				table.collision_layer = 0
+			2:
+				motion.body.add_collision_exception_with(table)
+		_advance_mover(motion, 1.0 / 30.0, true, false)
+		_check(motion.native_hits.is_empty() and motion.swept_hits.is_empty(),
+			"Mask, disabled layer and existing exception each prevent both contacts")
+		table.collision_layer = CollisionLayers.PLAYFIELD
+	motion.body.free()
+
+
+func _make_wall(point: Vector2, normal: Vector2) -> StaticBody2D:
 	var wall := StaticBody2D.new()
-	wall.collision_layer = layer
+	wall.collision_layer = CollisionLayers.PLAYFIELD
+	wall.collision_mask = 0
 	var shape := CollisionShape2D.new()
 	var segment := SegmentShape2D.new()
 	segment.a = normal.orthogonal() * 18.0
 	segment.b = -segment.a
 	shape.shape = segment
 	wall.add_child(shape)
-	_main.get_node("Playfield").add_child(wall)
+	_main.get_node("LowResolutionLayer").add_child(wall)
 	wall.global_position = point
 	return wall
 
 
 func _make_mover(radius: float) -> MotionProbe:
 	var body := CharacterBody2D.new()
-	body.collision_layer = 1
-	body.collision_mask = 2
+	body.collision_layer = 0
+	body.collision_mask = CollisionLayers.PLAYFIELD
 	var collision := CollisionShape2D.new()
 	collision.shape = CircleShape2D.new()
 	body.add_child(collision)
-	_main.get_node("Playfield").add_child(body)
+	_main.get_node("LowResolutionLayer").add_child(body)
 	var motion := MotionProbe.new(body)
 	motion.gravity = 0.0
 	motion.max_speed = 3600.0
@@ -424,6 +457,13 @@ func _make_mover(radius: float) -> MotionProbe:
 	motion.boundary = _main.boundary
 	_place_mover(motion, radius, Vector2(960, 650), Vector2.ZERO)
 	return motion
+
+
+func _exclude_board(body: CharacterBody2D) -> void:
+	var playfield := _main.get_node("LowResolutionLayer")
+	for item: StaticBody2D in playfield.find_children("*", "StaticBody2D", true, false):
+		if not item is PinballFlipper:
+			body.add_collision_exception_with(item)
 
 
 func _place_mover(motion: MotionProbe, radius: float, position: Vector2, velocity: Vector2) -> void:

@@ -3,7 +3,7 @@ render_mode unshaded, blend_disabled;
 
 uniform sampler2D screen_texture
 	: hint_screen_texture, source_color, repeat_disable, filter_nearest;
-// These textures contain linear HDR data, not sRGB color assets.
+// このテクスチャ群は、sRGB のカラーアセットとして扱わず、線形 HDR データとして読む。
 uniform sampler2D source_texture : repeat_disable, filter_linear;
 uniform sampler2D near_texture : repeat_disable, filter_linear;
 uniform sampler2D far_texture : repeat_disable, filter_linear;
@@ -23,7 +23,7 @@ vec3 bloom_source(vec3 color) {
 	if (intensity <= 1.0) {
 		return color;
 	}
-	// Limit = 1 is the zero-headroom case; avoid dividing by zero below.
+	// Limit = 1 では上限までの余裕がゼロになるため、後続の計算でゼロ除算を避ける。
 	if (bloom_hdr_limit <= 1.0) {
 		return color / intensity;
 	}
@@ -49,7 +49,7 @@ vec3 gaussian_blur(vec2 uv) {
 	vec3 weighted_delta = vec3(0.0);
 	float total_weight = 1.0;
 
-	// Pair adjacent discrete taps using bilinear filtering.
+	// 隣接する2つの離散サンプルを、バイリニアフィルタリングで1回の読み取りにまとめる。
 	for (int index = 1; index <= radius; index += 2) {
 		float first_distance = float(index);
 		float second_distance = first_distance + 1.0;
@@ -70,7 +70,7 @@ vec3 gaussian_blur(vec2 uv) {
 		) * pair_weight;
 		total_weight += 2.0 * pair_weight;
 	}
-	// Difference form preserves a constant field exactly, including HDR buffer rounding.
+	// 差分形式にすると、HDR バッファの丸めがあっても、値が一様な入力は厳密にその値を保つ。
 	return center_color + weighted_delta / total_weight;
 }
 

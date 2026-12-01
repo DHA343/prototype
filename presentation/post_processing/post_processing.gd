@@ -10,7 +10,7 @@ extends Node
 		enabled = value
 		_apply_enabled_state()
 
-## Processes the whole screen drawn through Layer 1, including preceding layers.
+## 先行レイヤーも含め、Layer 1 までに描画された画面全体を処理する。
 @export var layer_1_effects: Array[PostProcessEffect] = []:
 	set(value):
 		layer_1_effects = value
@@ -18,7 +18,7 @@ extends Node
 		if _is_initialized:
 			rebuild_effects()
 
-## Processes the whole screen drawn through Layer 2, including Layer 1 and its effects.
+## Layer 1 とそのエフェクトも含め、Layer 2 までに描画された画面全体を処理する。
 @export var layer_2_effects: Array[PostProcessEffect] = []:
 	set(value):
 		layer_2_effects = value

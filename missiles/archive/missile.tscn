@@ -7,7 +7,7 @@
 script = ExtResource("1")
 departure_distance = 20.0
 damage = 10.0
-piercing = true
+max_hits = 0
 max_turn_speed = 540.0
 instability_enabled = false
 tint = Color(0.9137255, 0.09803922, 1, 1)

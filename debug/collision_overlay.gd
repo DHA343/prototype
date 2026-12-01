@@ -12,11 +12,13 @@ const STROKE_WIDTH: float = 3.0
 
 @export var boundary_visual: CanvasItem
 @export var enemy_visuals: CanvasItem
+@export var background_visual: CanvasLayer
 
 var _display_mode: DisplayMode = DisplayMode.NORMAL
 var _collisions: Array[CollisionShape2D]
 var _boundary_alpha: float
 var _enemies_visible: bool
+var _background_visible: bool
 var _playfield_viewport: Viewport
 var _playfield_mask: int
 
@@ -24,11 +26,12 @@ var _playfield_mask: int
 
 
 func _ready() -> void:
-	# The boundary creates its colliders at runtime, without a scene owner.
+	# 境界は実行時にコライダーを生成するため、シーン上の owner がない。
 	_collisions.assign(_playfield.find_children("*", "CollisionShape2D", true, false))
 	_boundary_alpha = boundary_visual.self_modulate.a
 	_enemies_visible = enemy_visuals.visible
-	# Playfield creates its rendering viewport during its own _ready().
+	_background_visible = background_visual.visible
+	# LowResolutionLayer は自身の _ready() で描画用の Viewport を生成する。
 	await _playfield.ready
 	_playfield_viewport = _playfield.custom_viewport as Viewport
 	_playfield_mask = _playfield_viewport.canvas_cull_mask
@@ -49,21 +52,34 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var to_overlay := global_transform.affine_inverse()
 	for collision in _collisions:
-		var body := collision.get_parent() as CollisionObject2D
-		if collision.disabled or body.collision_layer == 0:
+		_draw_collision(collision, to_overlay)
+	for child: Node in enemy_visuals.get_children():
+		var enemy := child as Enemy
+		if enemy == null or not enemy.active:
 			continue
-		draw_set_transform_matrix(to_overlay * collision.global_transform)
-		_draw_shape(collision.shape)
+		for collision: CollisionShape2D in enemy.find_children("*", "CollisionShape2D", true, false):
+			_draw_collision(collision, to_overlay)
+
+
+func _draw_collision(collision: CollisionShape2D, to_overlay: Transform2D) -> void:
+	if not is_instance_valid(collision) or collision.disabled:
+		return
+	var body := collision.get_parent()
+	if (body is PinballFlipper and not body.visible) or (body is PinballBall and not body.active):
+		return
+	draw_set_transform_matrix(to_overlay * collision.global_transform)
+	_draw_shape(collision.shape)
 
 
 func _apply_display_mode() -> void:
 	var collision_only := _display_mode == DisplayMode.COLLISION_ONLY
 	visible = _display_mode != DisplayMode.NORMAL
 	set_process(visible)
-	# The normal wall draws the same segments as the overlay.
+	# 通常の壁はオーバーレイと同じ線分を描画する。
 	boundary_visual.self_modulate.a = 0.0 if visible else _boundary_alpha
-	# The enemies are drawn in the main viewport, outside the Playfield canvas.
+	# 敵は LowResolutionLayer のキャンバス外にあり、メインの Viewport に描画される。
 	enemy_visuals.visible = _enemies_visible and not collision_only
+	background_visual.visible = _background_visible and not collision_only
 	_playfield_viewport.canvas_cull_mask = visibility_layer if collision_only else _playfield_mask
 
 

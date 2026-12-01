@@ -86,34 +86,10 @@ func _validate_property(property: Dictionary) -> void:
 		property.usage &= ~PROPERTY_USAGE_EDITOR
 
 
-func advance(delta: float, enemies: Array[Enemy] = []) -> void:
-	if not active:
-		return
+func _move(delta: float) -> void:
 	if state != State.STRAIGHT and get_target() == null:
 		fly_straight(_velocity.normalized())
-
-	var previous_position := position
-	var previous_global_position := global_position
 	_advance_flight(delta)
-	_age += delta
-
-	var target := get_target()
-	if piercing:
-		_check_penetration(previous_global_position, enemies)
-		if not active:
-			return
-	elif target != null:
-		var target_position := _get_target_position()
-		var closest_position := Geometry2D.get_closest_point_to_segment(
-			target_position, previous_position, position)
-		var contact_radius := hit_radius + target.radius
-		if closest_position.distance_squared_to(target_position) <= contact_radius * contact_radius:
-			target.receive_hit(damage, global_position, Vector2.ZERO)
-			_finish_flight(true)
-			return
-
-	if _age >= lifetime:
-		_finish_flight(false)
 
 
 func launch(

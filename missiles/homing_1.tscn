@@ -7,8 +7,7 @@
 script = ExtResource("2")
 lifetime = 3.0
 damage = 10.0
-piercing = true
-penetration_limit = 5
+max_hits = 6
 tint = Color(0.9137255, 0.09803922, 1, 1)
 
 [node name="Visuals" parent="." unique_id=174262578 instance=ExtResource("1")]

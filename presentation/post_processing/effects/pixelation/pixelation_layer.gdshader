@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
 
-// Transparent HDR Viewport textures contain premultiplied linear RGB.
+// 透過付きの HDR Viewport テクスチャには、アルファ乗算済みの線形 RGB が格納される。
 uniform sampler2D layer_texture : repeat_disable, filter_nearest;
 uniform bool pixelation_enabled = true;
 

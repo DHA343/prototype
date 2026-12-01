@@ -53,9 +53,8 @@ pinball_right={
 
 [layer_names]
 
-2d_physics/1="ball"
-2d_physics/2="playfield"
-2d_physics/3="enemy"
+2d_physics/1="playfield"
+2d_physics/2="hurtbox"
 
 [physics]
 

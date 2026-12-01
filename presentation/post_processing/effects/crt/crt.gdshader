@@ -33,8 +33,8 @@ vec3 sample_signal(vec2 sample_uv, vec2 pixel_size, vec2 footprint) {
 		return textureLod(screen_texture, sample_uv, 0.0).rgb;
 	}
 
-	// Integrate source-pixel coverage before reducing the signal's sampling rate.
-	// Pair adjacent pixels into one bilinear read without skipping thin features.
+	// 信号のサンプリング周波数を下げる前に、入力ピクセルの寄与を積分する。
+	// 隣接する2ピクセルを1回のバイリニアサンプリングで読み、細い模様の取りこぼしを防ぐ。
 	vec2 footprint_start = sample_uv / pixel_size - footprint * 0.5;
 	vec2 footprint_end = footprint_start + footprint;
 	vec2 first_pixel = floor(footprint_start);
@@ -126,7 +126,7 @@ float beam_light_compensation(float power) {
 float scanline_light(float position, float pixel_span) {
 	float power = beam_power_from_fwhm(beam_width);
 	float integrated_light = 0.0;
-	// Average the row profile across the output pixel to soften narrow bands.
+	// 出力ピクセルの範囲で走査線のプロファイルを平均化し、細い帯をなだらかにする。
 	for (int index = 0; index < 4; index++) {
 		float offset = (float(index) + 0.5) / 4.0 - 0.5;
 		float phase = fract(position + offset * pixel_span);
@@ -182,7 +182,7 @@ void fragment() {
 
 	if (scanline_strength > 0.0) {
 		float pixel_span = row_count * SCREEN_PIXEL_SIZE.y;
-		// Fade unresolved row frequencies before they turn into aliasing patterns.
+		// 解像できない走査線の周波数成分を減衰させ、エイリアシング模様の発生を抑える。
 		float visibility = 1.0 - smoothstep(0.4, 0.5, pixel_span);
 		if (visibility > 0.0) {
 			scanline_color *= mix(1.0, scanline_light(scanline_position, pixel_span),
@@ -192,7 +192,7 @@ void fragment() {
 
 	vec3 output_color;
 	if (mask_model == 1) {
-		// The Cell pass samples this reconstructed HDR signal before Bloom.
+		// Cell パスは、Bloom 適用前の再構成済み HDR 信号をサンプリングする。
 		output_color = scanline_color;
 	} else {
 		output_color = redistribute_mask(scanline_color, generate_mask(FRAGCOORD.xy));

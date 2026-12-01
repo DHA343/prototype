@@ -129,7 +129,7 @@ func _advance_flight(delta: float) -> void:
 	super._advance_flight(delta)
 
 
-func _on_penetration(enemy: Enemy) -> void:
+func _on_hit(enemy: Enemy) -> void:
 	if state != State.HOMING or enemy != get_target() or is_instance_valid(_departing_target):
 		return
 	_departing_target = enemy

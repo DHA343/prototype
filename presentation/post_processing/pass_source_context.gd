@@ -1,8 +1,8 @@
 @tool
 class_name PassSourceContext
 extends RefCounted
-## A pass source lives until PostProcessing rebuilds or leaves the tree.
-## Preceding passes are ordered and restricted to the source's CanvasLayer.
+## パスの入力ソースは、PostProcessing が再構築されるかシーンツリーを離れるまで有効。
+## 先行パスは実行順に並び、入力ソースと同じ CanvasLayer に属するものだけを含む。
 
 var main_viewport: Viewport
 var layer_index: int
@@ -30,7 +30,7 @@ func is_enabled() -> bool:
 
 class Pass:
 	extends RefCounted
-	## The material is shared so parameter changes also reach the source's replay.
+	## マテリアルを共有し、パラメーターの変更を入力ソースの再描画にも反映する。
 	var material: ShaderMaterial
 
 	var _enabled_check: Callable

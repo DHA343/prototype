@@ -1,7 +1,7 @@
 class_name RenderLayers
 extends RefCounted
 
-## Layer numbers describe logical drawing order, independently of CanvasLayer indices.
+## レイヤー番号は CanvasLayer のインデックスとは独立した、論理上の描画順を表す。
 const LAYER_1: int = 0
 const LAYER_1_EFFECTS: int = 50
 const LAYER_1_OUTPUT: int = LAYER_1_EFFECTS - 1

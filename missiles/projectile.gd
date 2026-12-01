@@ -16,9 +16,8 @@ const Visuals = preload("res://missiles/visuals.gd")
 @export_group("Hit")
 @export_range(3.0, 60.0, 0.3, "suffix:px") var hit_radius: float = 18.0
 @export_range(0.0, 1000.0, 1.0) var damage: float = 50.0
-@export var piercing: bool = false
-## 消滅せずに通過できる命中回数。-1は無制限。
-@export_range(-1, 12, 1) var penetration_limit: int = -1
+## 受理された命中の総数。0は無制限。
+@export_range(0, 13, 1, "or_greater") var max_hits: int = 1
 @export_group("Appearance")
 @export var tint: Color = Color("e99cff")
 
@@ -30,8 +29,8 @@ var _target: Enemy
 var _velocity: Vector2 = Vector2.ZERO
 var _age: float = 0.0
 
-var _contacts: Dictionary[int, bool] = {}
-var _remaining_penetrations: int = -1
+var _sweep := CircleSweep.new()
+var _hit_count: int = 0
 var _candidates: Array[Enemy] = []
 
 @onready var _visuals: Visuals = $Visuals
@@ -56,15 +55,17 @@ func advance(delta: float, enemies: Array[Enemy] = []) -> void:
 	var flight_delta := minf(delta, maxf(0.0, lifetime - _age))
 	if flight_delta > 0.0:
 		_move(flight_delta)
-		_age += flight_delta
-		_check_penetration(previous_position, enemies)
+		var end_age := _age + flight_delta
+		_check_hits(previous_position, flight_delta, enemies)
+		if active:
+			_age = end_age
 	if active and _age >= lifetime:
-		_finish_flight(false)
+		_finish_flight()
 	_candidates = []
 
 
 func get_target() -> Enemy:
-	return _target if is_instance_valid(_target) and _target.active else null
+	return _target if is_instance_valid(_target) and _target.can_be_tracked() else null
 
 
 func get_velocity() -> Vector2:
@@ -101,8 +102,8 @@ func _begin_flight(origin: Vector2, initial_velocity: Vector2, seed_value: float
 	_visual_seed = seed_value
 	_velocity = initial_velocity
 	_age = 0.0
-	_contacts.clear()
-	_remaining_penetrations = penetration_limit if piercing else 0
+	_sweep.clear()
+	_hit_count = 0
 	active = true
 
 
@@ -121,7 +122,7 @@ func _find_target(search_range: float) -> Enemy:
 	var closest: Enemy
 	var minimum := search_range * search_range
 	for enemy: Enemy in _candidates:
-		if not enemy.active or enemy.collision_layer == 0 or not _can_hit_enemy(enemy):
+		if not enemy.can_be_tracked() or not _can_rehit(enemy):
 			continue
 		var distance := global_position.distance_squared_to(enemy.global_position)
 		if distance < minimum:
@@ -130,56 +131,40 @@ func _find_target(search_range: float) -> Enemy:
 	return closest
 
 
-func _check_penetration(previous_position: Vector2, enemies: Array[Enemy]) -> void:
+func _check_hits(previous_position: Vector2, duration: float, enemies: Array[Enemy]) -> void:
 	var candidates := enemies
-	if candidates.is_empty() and get_target() != null:
-		candidates = [get_target()]
-	var hits: Dictionary[Enemy, Vector2] = {}
-	var contacts: Dictionary[int, bool] = {}
-	for enemy: Enemy in candidates:
-		if not enemy.active or enemy.collision_layer == 0:
+	if candidates.is_empty() and is_instance_valid(_target):
+		candidates = [_target]
+	var end := global_position
+	var start_age := _age
+	var contacts := _sweep.detect(previous_position, end, hit_radius, Enemy.hurtboxes(candidates))
+	for contact: CircleSweep.Contact in contacts:
+		if not is_instance_valid(contact.hurtbox):
 			continue
-		var identity := enemy.get_instance_id()
-		var radius_squared := (hit_radius + enemy.radius) ** 2
-		if global_position.distance_squared_to(enemy.global_position) <= radius_squared:
-			contacts[identity] = true
-		if _contacts.has(identity) or not _can_hit_enemy(enemy):
+		var enemy := contact.hurtbox.get_parent() as Enemy
+		_age = start_age + duration * contact.fraction
+		if not _can_rehit(enemy):
 			continue
-		var closest := Geometry2D.get_closest_point_to_segment(
-			enemy.global_position, previous_position, global_position)
-		if closest.distance_squared_to(enemy.global_position) <= radius_squared:
-			hits[enemy] = closest
-	_contacts = contacts
-	if hits.is_empty():
-		return
-
-	# 命中で敵一覧が変わるため、判定を終えてからダメージを適用する。
-	var applied_hits := 0
-	for enemy: Enemy in hits:
-		if not is_instance_valid(enemy) or not enemy.active:
+		global_position = contact.center
+		if not contact.hurtbox.receive_hit(HitData.new(self, damage, contact.point)):
 			continue
-		var point := hits[enemy]
-		enemy.receive_hit(damage, point, Vector2.ZERO)
-		_visuals.impact(point)
-		impacted.emit(point, tint)
-		applied_hits += 1
-	var should_finish := _remaining_penetrations >= 0 and applied_hits > _remaining_penetrations
-	if should_finish:
-		_remaining_penetrations = 0
-		_finish_flight(false)
-		return
-	if _remaining_penetrations >= 0:
-		_remaining_penetrations -= applied_hits
-	for enemy: Enemy in hits:
+		_hit_count += 1
+		if is_instance_valid(_visuals):
+			_visuals.impact(contact.point)
+		impacted.emit(contact.point, tint)
+		if max_hits > 0 and _hit_count >= max_hits:
+			_finish_flight()
+			return
 		if is_instance_valid(enemy):
-			_on_penetration(enemy)
+			_on_hit(enemy)
+	global_position = end
 
 
-func _can_hit_enemy(_enemy: Enemy) -> bool:
+func _can_rehit(_enemy: Enemy) -> bool:
 	return true
 
 
-func _on_penetration(_enemy: Enemy) -> void:
+func _on_hit(_enemy: Enemy) -> void:
 	pass
 
 
@@ -190,10 +175,8 @@ func _start_visuals() -> void:
 		)
 
 
-func _finish_flight(hit: bool) -> void:
+func _finish_flight() -> void:
 	active = false
-	if hit:
-		impacted.emit(position, tint)
 	if is_instance_valid(_visuals):
-		_visuals.finish(hit)
+		_visuals.finish(false)
 	queue_free()

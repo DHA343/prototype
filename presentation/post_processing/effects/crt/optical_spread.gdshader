@@ -14,8 +14,8 @@ void fragment() {
 		vec2 offset_uv = SCREEN_PIXEL_SIZE * spread_width * 0.5;
 		vec2 lower_uv = SCREEN_PIXEL_SIZE * 0.5;
 		vec2 upper_uv = vec2(1.0) - lower_uv;
-		// Four bilinear reads spread light to the adjacent pixels without adding energy.
-		// Limit the footprint to one pixel so the mask's finest pattern does not reverse.
+		// 4回のバイリニアサンプリングで、総光量を増やさずに隣接ピクセルへ光を広げる。
+		// マスクの最も細かい模様が反転しないよう、サンプリング範囲を1ピクセルまでに抑える。
 		vec3 spread_rgb = textureLod(screen_texture,
 			clamp(SCREEN_UV + vec2(-offset_uv.x, -offset_uv.y), lower_uv, upper_uv), 0.0).rgb;
 		spread_rgb += textureLod(screen_texture,

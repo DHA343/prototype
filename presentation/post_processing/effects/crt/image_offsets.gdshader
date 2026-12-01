@@ -13,7 +13,7 @@ uniform float rgb_strength : hint_range(0.0, 1.0, 0.01) = 0.3;
 
 
 vec3 sample_offset(vec2 screen_uv, vec2 pixel_size, vec2 offset) {
-	// Positive offsets move the visible image right / down, rather than the sampling point.
+	// 正のオフセットでは、サンプリング位置と逆向きに、表示される画像が右・下へ移動する。
 	vec2 sample_uv = clamp(screen_uv - offset * pixel_size,
 		pixel_size * 0.5, vec2(1.0) - pixel_size * 0.5);
 	return textureLod(screen_texture, sample_uv, 0.0).rgb;
@@ -21,7 +21,7 @@ vec3 sample_offset(vec2 screen_uv, vec2 pixel_size, vec2 offset) {
 
 
 vec2 radial_offset(vec2 screen_uv, vec2 pixel_size, float amount) {
-	// One scale in pixel space: corner displacement equals amount at every aspect ratio.
+	// ピクセル座標系で同じ尺度を使い、アスペクト比にかかわらず四隅の変位を指定量に一致させる。
 	float corner_radius = length(vec2(0.5) / pixel_size);
 	float image_scale = max(0.01, 1.0 + amount / corner_radius);
 	return (screen_uv - vec2(0.5)) / pixel_size * (1.0 - 1.0 / image_scale);
@@ -51,6 +51,6 @@ void fragment() {
 		weighted_color += separated_color * rgb_strength;
 		total_weight += rgb_strength;
 	}
-	// Normalized weights preserve constant colors and HDR levels without clipping.
+	// 重みを正規化し、一定の色と HDR の輝度をクリッピングせずに維持する。
 	COLOR = vec4(weighted_color / total_weight, screen_color.a);
 }

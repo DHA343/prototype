@@ -43,10 +43,10 @@ void fragment() {
 
 	float luminance = clamp(dot(screen_color.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
 	float effective_strength = scanline_strength * (1.0 - luminance_influence * luminance);
-	// Keep both display patterns aligned to output pixels at every resolution.
+	// 解像度にかかわらず、両方の表示パターンを出力ピクセルに整列させる。
 	float scanline_phase = fract(FRAGCOORD.y / scanline_size);
 	float gap_profile = 0.5 + 0.5 * cos(6.28318530718 * scanline_phase);
-	// Balance the beam peak and gap so fine scanlines do not darken the whole image.
+	// ビームのピークと隙間の明るさを調整し、細かい走査線によって画面全体が暗くなるのを防ぐ。
 	float scanline_brightness = (1.0 - effective_strength * gap_profile)
 		/ (1.0 - 0.5 * effective_strength);
 

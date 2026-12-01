@@ -2,7 +2,7 @@
 class_name SpawnArea
 extends Node2D
 
-## The rectangle is authored independently of the playfield. Coordinates describe its center.
+## 矩形の配置はプレイフィールドと独立して設定する。座標は矩形の中心を示す。
 @export var size: Vector2 = Vector2(600.0, 96.0):
 	set(value):
 		size = value.max(Vector2.ZERO)

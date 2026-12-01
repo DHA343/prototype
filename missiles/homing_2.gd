@@ -20,7 +20,7 @@ func spawn(origin: Vector2, initial_velocity: Vector2, seed_value: float) -> voi
 
 func _move(delta: float) -> void:
 	var target := get_target()
-	if target != null and (target.collision_layer == 0 or not _can_hit_enemy(target)
+	if target != null and (not _can_rehit(target)
 		or global_position.distance_squared_to(target.global_position) >= search_radius * search_radius):
 		target = null
 	if target == null and _age >= _search_at:
@@ -37,9 +37,9 @@ func _move(delta: float) -> void:
 	position += _velocity * delta
 
 
-func _can_hit_enemy(enemy: Enemy) -> bool:
+func _can_rehit(enemy: Enemy) -> bool:
 	return _age >= _hit_ready_at.get(enemy.get_instance_id(), 0.0)
 
 
-func _on_penetration(enemy: Enemy) -> void:
+func _on_hit(enemy: Enemy) -> void:
 	_hit_ready_at[enemy.get_instance_id()] = _age + rehit_delay

@@ -36,7 +36,7 @@ var rgb_mode: int = ChromaticMode.FIXED:
 		notify_property_list_changed()
 		emit_changed()
 
-## Visible red image offset in output pixels. Positive X / Y moves right / down.
+## 表示される赤の画像のずれを出力ピクセルで指定する。X の正方向は右、Y の正方向は下。
 @export_custom(PROPERTY_HINT_RANGE, "-8,8,0.1,suffix:px")
 var rgb_red_offset: Vector2 = Vector2(-2.0, 0.5):
 	set(value):
@@ -46,7 +46,7 @@ var rgb_red_offset: Vector2 = Vector2(-2.0, 0.5):
 		rgb_red_offset = value
 		emit_changed()
 
-## Visible blue image offset relative to green, which stays at the original position.
+## 表示される青の画像の、緑を基準としたずれ。緑は元の位置に保つ。
 @export_custom(PROPERTY_HINT_RANGE, "-8,8,0.1,suffix:px")
 var rgb_blue_offset: Vector2 = Vector2(2.0, -0.5):
 	set(value):
@@ -56,7 +56,7 @@ var rgb_blue_offset: Vector2 = Vector2(2.0, -0.5):
 		rgb_blue_offset = value
 		emit_changed()
 
-## Red image displacement at the screen corners. Positive expands, negative contracts.
+## 画面の四隅における赤の画像の変位。正の値で拡大し、負の値で縮小する。
 @export_range(-8.0, 8.0, 0.1, "suffix:px")
 var rgb_red_radial: float = -2.0:
 	set(value):
@@ -66,7 +66,7 @@ var rgb_red_radial: float = -2.0:
 		rgb_red_radial = value
 		emit_changed()
 
-## Blue image displacement at the screen corners; green stays at the original position.
+## 画面の四隅における青の画像の変位。緑は元の位置に保つ。
 @export_range(-8.0, 8.0, 0.1, "suffix:px")
 var rgb_blue_radial: float = 2.0:
 	set(value):
@@ -76,7 +76,7 @@ var rgb_blue_radial: float = 2.0:
 		rgb_blue_radial = value
 		emit_changed()
 
-## Weight of the RGB-separated image relative to the original (weight 1). Zero disables it.
+## 元の画像の重みを 1 としたときの、RGB を分離した画像の重み。0 で分離を無効にする。
 @export_range(0.0, 1.0, 0.01)
 var rgb_strength: float = 0.3:
 	set(value):
@@ -103,8 +103,8 @@ var rgb_strength: float = 0.3:
 		scanline_count = value
 		emit_changed()
 
-## Average each signal sample's source-pixel area before reconstruction.
-## Disable to compare with the previous point-sampled signal.
+## 再構成前に、各信号サンプルが覆う入力ピクセルの領域を平均化する。
+## 無効にすると、従来の点サンプリングによる信号と比較できる。
 @export var signal_prefilter_enabled: bool = true:
 	set(value):
 		if signal_prefilter_enabled == value:
@@ -129,8 +129,8 @@ var rgb_strength: float = 0.3:
 		signal_pitch = value
 		emit_changed()
 
-## Blend horizontal-only signal with the vertically reconstructed signal.
-## Zero keeps vertical detail; one applies the full row reconstruction.
+## 水平方向のみ再構成した信号と、垂直方向にも再構成した信号を混合する。
+## 0 では垂直方向の細部を保ち、1 では走査線の行方向の再構成を完全に適用する。
 @export_range(0.0, 1.0, 0.01) var vertical_blur: float = 1.0:
 	set(value):
 		if is_equal_approx(vertical_blur, value):
@@ -140,7 +140,7 @@ var rgb_strength: float = 0.3:
 		emit_changed()
 
 @export_group("Scanline")
-## Row brightness modulation, independent of signal reconstruction. Zero disables it.
+## 信号の再構成とは独立して、各行の輝度を変調する。0 で無効にする。
 @export_range(0.0, 1.0, 0.01) var scanline_strength: float = 0.15:
 	set(value):
 		if is_equal_approx(scanline_strength, value):
@@ -149,8 +149,8 @@ var rgb_strength: float = 0.3:
 		scanline_strength = value
 		emit_changed()
 
-## Full width at half maximum of the row light profile, relative to row spacing.
-## Changes the scanline pattern without changing vertical reconstruction.
+## 走査線の発光プロファイルの半値全幅を、行間隔に対する比で指定する。
+## 垂直方向の再構成を変えずに、走査線のパターンを変更する。
 @export_range(0.75, 1.25, 0.01, "suffix:lines") var beam_width: float = 0.9:
 	set(value):
 		if is_equal_approx(beam_width, value):
@@ -160,7 +160,7 @@ var rgb_strength: float = 0.3:
 		emit_changed()
 
 @export_group("Mask")
-## Brightness-dependent color redistribution, or HDR aperture emission.
+## 輝度に応じて色を再分配する方式と、開口部から HDR で発光する方式を選ぶ。
 @export_enum("Mask Redistribution:0", "Cell Emission:1")
 var mask_model: int = MaskModel.REDISTRIBUTION:
 	set(value):
@@ -171,7 +171,7 @@ var mask_model: int = MaskModel.REDISTRIBUTION:
 		notify_property_list_changed()
 		emit_changed()
 
-## Staggered RGB alternates by half a period; stripes have no row offset. Both models support all patterns.
+## Staggered RGB は帯ごとに半周期ずれ、ストライプはずれない。どちらのモデルも全パターンに対応する。
 @export_enum("Staggered RGB:0", "RGB Stripes:1", "Green / Magenta Stripes:2")
 var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 	set(value):
@@ -184,7 +184,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		notify_property_list_changed()
 		emit_changed()
 
-## Blend the mask output with the reconstructed signal. Zero removes the mask.
+## マスクの出力と再構成した信号を混合する。0 ではマスクを適用しない。
 @export_range(0.0, 1.0, 0.01) var mask_strength: float = 0.5:
 	set(value):
 		if is_equal_approx(mask_strength, value):
@@ -193,7 +193,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		mask_strength = value
 		emit_changed()
 
-## Horizontal repeat width in output pixels: one RGB triad, or one G / M pair.
+## 水平方向の1周期の幅を出力ピクセルで指定する。RGB の3色1組、または G / M の1組に相当する。
 @export_range(2, 6, 1, "suffix:px") var mask_pitch: int = 3:
 	set(value):
 		if mask_pitch == value:
@@ -202,7 +202,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		mask_pitch = value
 		emit_changed()
 
-## Height of each alternating band in Staggered RGB. Stripes do not use this setting.
+## Staggered RGB で位相が交互にずれる各帯の高さ。ストライプには適用しない。
 @export_range(1, 8, 1, "suffix:px") var row_height: int = 3:
 	set(value):
 		if row_height == value:
@@ -221,8 +221,8 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		texture_enabled = value
 		emit_changed()
 
-## Fixed brightness variation after the mask, before Optical Spread and Bloom.
-## RGB shares one multiplier, from 1 - Strength to 1 + Strength. Zero disables the pass.
+## Optical Spread と Bloom の前、マスクの後に適用する固定の輝度むら。
+## RGB 全チャンネルに 1 - Strength から 1 + Strength までの同じ倍率を適用する。0 でパスを無効にする。
 @export_range(0.0, 0.5, 0.01) var texture_strength: float = 0.2:
 	set(value):
 		if is_equal_approx(texture_strength, value):
@@ -231,7 +231,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		texture_strength = value
 		emit_changed()
 
-## Spacing of the fixed brightness pattern in output pixels, independent of the mask layout.
+## 固定の輝度パターンの間隔を出力ピクセルで指定する。マスクの配置には依存しない。
 @export_range(1.0, 4.0, 0.1, "suffix:px") var texture_size: float = 1.5:
 	set(value):
 		if is_equal_approx(texture_size, value):
@@ -241,7 +241,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		emit_changed()
 
 @export_group("Optical Spread", "optical_spread_")
-## Redistribute Mask light to adjacent pixels. Zero disables the pass.
+## Mask の光を隣接ピクセルに再分配する。0 でパスを無効にする。
 @export_range(0.0, 1.0, 0.01) var optical_spread_strength: float = 0.5:
 	set(value):
 		if is_equal_approx(optical_spread_strength, value):
@@ -250,7 +250,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		optical_spread_strength = value
 		emit_changed()
 
-## Width of the four-sample footprint in output pixels. Zero disables the pass.
+## 4点サンプリングの範囲の幅を出力ピクセルで指定する。0 でパスを無効にする。
 @export_range(0.0, 1.0, 0.05, "suffix:px") var optical_spread_width: float = 0.75:
 	set(value):
 		if is_equal_approx(optical_spread_width, value):
@@ -300,7 +300,7 @@ var mask_pattern: int = MaskPattern.STAGGERED_RGB:
 		phosphor_bloom_far_strength = value
 		emit_changed()
 
-## Limits Bloom source intensity, without compressing the Core output.
+## Core の出力を圧縮せず、Bloom の入力強度を制限する。
 @export_range(1.0, 32.0, 0.1) var phosphor_bloom_hdr_limit: float = 16.0:
 	set(value):
 		if is_equal_approx(phosphor_bloom_hdr_limit, value):

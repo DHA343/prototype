@@ -14,10 +14,17 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	main.set_physics_process(false)
-	var field := main.get_node("Playfield") as PixelationLayer
+	var field := main.get_node("LowResolutionLayer") as PixelationLayer
+	var field_output := field.get_node("Image") as CanvasLayer
 	var post := main.get_node("PostProcessing") as PostProcessing
+	var background_720p: Image
 	for size: Vector2i in [Vector2i(640, 360), Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = size
+		# 描画の有無は、同じ座標・解像度の背景だけを描いた画像と比較する。
+		field_output.hide()
+		await _draw_frames()
+		var background := root.get_texture().get_image()
+		field_output.show()
 		await _draw_frames()
 		var output := root.get_texture().get_image()
 		var scale := float(size.x) / 1920.0
@@ -41,15 +48,17 @@ func _run() -> void:
 				"Flipper interval is visible on the straight lower edge")
 			for ratio: float in [0.0, 0.5, 1.0]:
 				var sample := main.boundary.to_global(main.boundary.sample_interval(ratio, side))
-				var direction := Vector2.UP
-				_check(_brightness(output, (sample + direction * 36.0) * scale, scale * 3.0) < 0.08,
+				var sample_pixel := (sample + Vector2.UP * 36.0) * scale
+				var radius := scale * 3.0
+				_check(_brightness(output, sample_pixel, radius) < _brightness(background, sample_pixel, radius) + 0.08,
 					"No unsolicited direction lines extend from the flipper")
 		if size == Vector2i(1280, 720):
+			background_720p = background
 			_check(output.save_png("res://_temp/pinball_flippers_rest.png") == OK, "Preview saves")
 
 	root.size = Vector2i(1280, 720)
-	# A small authored swing can still overlap the resting line with a solid body.
-	# Use a larger test swing to check that no stationary duplicate remains.
+	# 設定上の振れ幅が小さいと、ソリッドな衝突形状が静止時の線分と重なる場合がある。
+	# 検証時の振れ幅を大きくし、静止した衝突形状が重複して残っていないことを確認する。
 	var swing_angle := main.flippers.swing_angle
 	main.flippers.swing_angle = maxf(30.0, swing_angle)
 	main.flippers.advance(0.5, true, true)
@@ -61,7 +70,9 @@ func _run() -> void:
 		var midpoint := flipper.root_surface_position().lerp(flipper.tip_position(), 0.5)
 		_check(_brightness(raised, midpoint * (2.0 / 3.0), 3.0) > 0.2, "Blue segment follows raised collision")
 		var old_midpoint := main.boundary.to_global(main.boundary.sample_interval(0.5, side))
-		_check(_brightness(raised, old_midpoint * (2.0 / 3.0), 2.0) < 0.08, "Resting segment disappears when raised")
+		var old_pixel := old_midpoint * (2.0 / 3.0)
+		_check(_brightness(raised, old_pixel, 2.0) < _brightness(background_720p, old_pixel, 2.0) + 0.08,
+			"Resting segment disappears when raised")
 	_check(raised.save_png("res://_temp/pinball_flippers_raised.png") == OK, "Raised preview saves")
 	main.flippers.advance(0.5, false, false)
 	main.flippers.swing_angle = swing_angle

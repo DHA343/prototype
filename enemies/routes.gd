@@ -1,7 +1,7 @@
 class_name EnemyRoutes
 extends Node
 
-## One navigation map per body radius. Flippers stay dynamic physics obstacles.
+## 本体の半径ごとにナビゲーションマップを用意する。フリッパーは動く物理障害物として扱う。
 var revision: int = 0
 var _boundary: PinballBoundary
 var _bumpers: Array[PinballBumper] = []
@@ -71,7 +71,7 @@ func path_from(point: Vector2, radius: float) -> PackedVector2Array:
 	return path
 
 
-## Spawns must begin on the mesh. Moving enemies may need to return after being pushed off it.
+## 出現位置はナビゲーションメッシュ上に置く。移動中の敵は、外に押し出されるとメッシュ上に戻る必要がある場合がある。
 func is_spawn_point(point: Vector2, radius: float) -> bool:
 	var path := path_from(point, radius)
 	return not path.is_empty() and path[0].distance_to(point) <= 3.0

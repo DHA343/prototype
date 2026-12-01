@@ -18,16 +18,16 @@ func _initialize() -> void:
 func _run() -> void:
 	_main = MAIN.instantiate() as PinballLab
 	(_main.get_node("EnemySpawner") as EnemySpawner).enabled = false
-	# Physics assertions do not need playback or audio-thread teardown.
+	# 物理の検証には、音声再生やオーディオスレッドの終了処理は不要。
 	var layout := Node2D.new()
 	layout.name = "Layout"
 	var obstacles := Node2D.new()
 	obstacles.name = "Obstacles"
-	_main.get_node("Playfield").add_child(layout)
+	_main.get_node("LowResolutionLayer").add_child(layout)
 	layout.owner = _main
 	layout.add_child(obstacles)
 	obstacles.owner = _main
-	for child: Node in _main.get_node("Playfield").find_children("*", "", true, false):
+	for child: Node in _main.get_node("LowResolutionLayer").find_children("*", "", true, false):
 		if child is PinballBumper:
 			child.hit_sound = null
 			child.owner = null
@@ -71,7 +71,7 @@ func _run() -> void:
 func _test_swept_tip() -> void:
 	var gravity := _ball.gravity
 	_ball.gravity = 0.0
-	# This trajectory crosses the rising tip during the step and clears its final pose.
+	# この軌道は、ステップ中に上昇する先端を横切り、ステップ終了時の先端位置には触れない。
 	var shape := _main.flippers.items[0] as TableFlipper
 	var polygon := shape.world_polygon_at(shape.global_transform)
 	_main.place_ball(polygon[0].lerp(polygon[1], 0.95) + Vector2(-42, -(_ball.radius + 12)),
@@ -95,7 +95,7 @@ func _test_solid_flippers() -> void:
 		_main.flippers.tip_width = widths.y
 		await _sync_layout()
 		_main.flippers.reset_input()
-		# The authored narrow drain must still pass the actual ball after a width edit.
+		# 幅を変更した後も、設定された狭い排出口を実際のボールが通過できることを確認する。
 		var center := _boundary.to_global(_boundary.opening_center)
 		_main.place_ball(center + Vector2.UP * 90.0, Vector2.DOWN * 600.0)
 		for _step in 96:
@@ -105,7 +105,7 @@ func _test_solid_flippers() -> void:
 		for flipper: PinballFlipper in _main.flippers.items:
 			var middle := flipper.root_surface_position().lerp(flipper.tip_position(), 0.5)
 			var normal := flipper.strike_normal()
-			# Approach the solid underside; it must reflect without shot-power/direction bonuses.
+			# 衝突判定のある下面に接近させ、打球補正による威力や方向の変化を伴わずに反射することを確認する。
 			var underside := _ray(middle - normal * 120.0, middle + normal * 12.0)
 			_check(not underside.is_empty() and underside["collider"] == flipper,
 				"Thick flipper blocks the ball from its underside")
@@ -128,7 +128,7 @@ func _test_solid_flippers() -> void:
 					_ball.advance(TEST_STEP)
 				_check(_ball.velocity.dot(outward) > 0.0, "Ball rebounds outward from the underside")
 				flipper.angular_velocity = 0.0
-			# The pivot position stays fixed through repeated raises and returns.
+			# 上昇と復帰を繰り返しても、回転軸の位置は変わらない。
 			var pivot := flipper.global_position
 			for _cycle in 3:
 				flipper.advance(0.1, true, 45.0, 720.0, 420.0)
@@ -142,7 +142,7 @@ func _test_solid_flippers() -> void:
 
 
 func _test_authoring() -> void:
-	_check(_main.get_node_or_null("Playfield/Table") == null, "One authored scene, no nested table")
+	_check(_main.get_node_or_null("LowResolutionLayer/Table") == null, "One authored scene, no nested table")
 	_check(not _main.get_node("PostProcessing").enabled, "Decorative effects start disabled")
 	_boundary.width = 1500.0
 	_boundary.height = 1080.0
@@ -163,8 +163,8 @@ func _test_authoring() -> void:
 	_check(ResourceSaver.save(saved, path) == OK, "Lab saves")
 	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var restored := loaded.instantiate()
-	var boundary := restored.get_node("Playfield/Boundary") as PinballBoundary
-	var motors := restored.get_node("Playfield/Flippers") as PinballFlippers
+	var boundary := restored.get_node("LowResolutionLayer/Boundary") as PinballBoundary
+	var motors := restored.get_node("LowResolutionLayer/Flippers") as PinballFlippers
 	for name: String in ["swing_angle", "raise_speed", "return_speed", "root_angle", "tip_angle",
 		"power_equalization", "restitution", "root_width", "tip_width"]:
 		_check(motors.get(name) == _main.flippers.get(name), name + " survives saving on Flippers")
@@ -396,7 +396,8 @@ func _check_lower_angles() -> void:
 func _lower_hit(x: float) -> Dictionary:
 	var query := PhysicsRayQueryParameters2D.create(
 		_boundary.to_global(Vector2(x, _boundary.opening_center.y - 360.0)),
-		_boundary.to_global(Vector2(x, _boundary.opening_center.y + 120.0)), 2)
+		_boundary.to_global(Vector2(x, _boundary.opening_center.y + 120.0)),
+		CollisionLayers.PLAYFIELD)
 	return _ball.get_world_2d().direct_space_state.intersect_ray(query)
 
 
@@ -458,7 +459,7 @@ func _test_rounded_corners() -> void:
 		var direction := inward[index].normalized()
 		var point := _boundary.to_global(corners[index])
 		var query := PhysicsRayQueryParameters2D.create(
-			point + direction * 120.0, point - direction * 15.0, 2)
+			point + direction * 120.0, point - direction * 15.0, CollisionLayers.PLAYFIELD)
 		var hit := _ball.get_world_2d().direct_space_state.intersect_ray(query)
 		_check(not hit.is_empty(), "Rounded corner has collision")
 		if hit.is_empty():
@@ -524,7 +525,7 @@ func _test_lower_contacts() -> void:
 		for _step in 30:
 			_ball.advance(TEST_STEP)
 			maximum_outward = maxf(maximum_outward, _ball.velocity.dot(normal))
-		# This is the previous 1-unit/s tolerance converted to the 1920-wide coordinate scale.
+		# 従来の許容差 1 単位/秒を、横幅 1920 の座標スケールに換算した値。
 		_check(maximum_outward < 3.0, "Zero restitution does not bounce under gravity: %.5f" % maximum_outward)
 	_boundary.lower_restitution = original_restitution
 	_main.flippers.restitution = original_restitution
@@ -584,7 +585,7 @@ func _test_strikes() -> void:
 		_check(is_zero_approx(flipper.angular_velocity), "Held flipper has no surface velocity")
 		_check(not flipper.is_rising(), "Held flipper does not redirect the ball")
 		await _sync_layout()
-		# The old resting interval must become an actual gap when the flipper rises.
+		# フリッパーが上がると、それまでフリッパーが占めていた区間が実際に開く。
 		var old_middle := _boundary.to_global(_boundary.sample_interval(0.5, side))
 		var hit := _ray(old_middle + Vector2.UP * 24.0, old_middle + Vector2.DOWN * 24.0)
 		_check(hit.is_empty(), "No invisible resting wall remains below the raised flipper")
@@ -612,7 +613,7 @@ func _test_strikes() -> void:
 		_main.flippers.advance(1.0, false, false)
 		_check(flipper.tip_position().is_equal_approx(rest_tip), "Release returns to the original line")
 
-	# Observe actual hits at different lever arms and configured motor speeds.
+	# レバーアームとモーターの設定速度を変え、実際の打球を観測する。
 	for side: int in 2:
 		var slow_near := _moving_hit(side, 0.2, 360.0, 0.0, 60.0)
 		var slow_far := _moving_hit(side, 0.8, 360.0, 0.0, 60.0)
@@ -625,7 +626,7 @@ func _test_strikes() -> void:
 		for rate: float in [30.0, 60.0, 120.0]:
 			var result := _moving_hit(side, 0.8, 1440.0, 0.0, rate)
 			_check(result.y < -300.0, "Fast flipper does not pass through a stationary ball at %d Hz" % rate)
-	# Both endpoint angles remain editable without rebuilding the geometry.
+	# 両端の角度は、形状を再構築せずに変更できる。
 	_main.flippers.root_angle = -35.0
 	_main.flippers.tip_angle = 25.0
 	for side: int in 2:
@@ -801,7 +802,7 @@ func _test_space_hold() -> void:
 
 func _ray(start: Vector2, end: Vector2) -> Dictionary:
 	return _ball.get_world_2d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters2D.create(start, end, 2))
+		PhysicsRayQueryParameters2D.create(start, end, CollisionLayers.PLAYFIELD))
 
 
 func _test_bumper_missiles(bumper: PinballBumper) -> void:
@@ -821,9 +822,8 @@ func _test_bumper_missiles(bumper: PinballBumper) -> void:
 	for child: Node in missiles:
 		var missile := child as Projectile
 		_check(missile != null and missile.global_position.is_equal_approx(bumper.global_position)
-			and is_equal_approx(missile.damage, 5.0) and missile.piercing
-			and missile.penetration_limit == -1
-			and missile._remaining_penetrations == missile.penetration_limit,
+			and is_equal_approx(missile.damage, 5.0) and missile.max_hits == 0
+			and missile._hit_count == 0,
 			"Each missile starts at the bumper center with 5 damage and unlimited penetrations")
 	launcher.free()
 	bumper.hit(point)
@@ -832,7 +832,7 @@ func _test_bumper_missiles(bumper: PinballBumper) -> void:
 
 
 func _test_bumper_and_respawn() -> void:
-	var bumper := preload("res://pinball/bumper.tscn").instantiate() as PinballBumper
+	var bumper := preload("res://pinball/bumpers/bumper.tscn").instantiate() as PinballBumper
 	bumper.position = Vector2(1800.0, 240.0)
 	bumper.hit_sound = null
 	root.add_child(bumper)

@@ -41,7 +41,7 @@ func _move(delta: float) -> void:
 		return
 
 	var target := get_target()
-	if target == null or target.collision_layer == 0:
+	if target == null:
 		target = null
 		if _age >= _search_at:
 			target = _find_target(search_radius)
@@ -79,11 +79,11 @@ func _update_return_velocity(goal_velocity: Vector2, delta: float) -> void:
 	_velocity += _departure_forward * ((departure_speed - forward_speed) * departure_weight)
 
 
-func _can_hit_enemy(enemy: Enemy) -> bool:
+func _can_rehit(enemy: Enemy) -> bool:
 	return _age >= _hit_ready_at.get(enemy.get_instance_id(), 0.0)
 
 
-func _on_penetration(enemy: Enemy) -> void:
+func _on_hit(enemy: Enemy) -> void:
 	_hit_ready_at[enemy.get_instance_id()] = _age + rehit_delay
 	var next_target := _find_target(search_radius)
 	if next_target != null:

@@ -16,7 +16,7 @@ var _available_players: Array[AudioStreamPlayer2D] = []
 var _pending_aggregations: Dictionary[StringName, PendingAggregation] = {}
 var _suppressed_frames: Dictionary[StringName, int] = {}
 var _cue_active_counts: Dictionary[int, int] = {}
-## This map is the source of truth for active voices and their owning cues.
+## 有効なボイスとそれぞれに対応する SoundCue は、この辞書を基準に管理する。
 var _player_cues: Dictionary[AudioStreamPlayer2D, SoundCue] = {}
 var _cue_limit_drop_count: int = 0
 var _global_limit_drop_count: int = 0
@@ -38,8 +38,8 @@ func _process(_delta: float) -> void:
 			_suppressed_frames.erase(key)
 
 
-## True means playback was requested or aggregation was queued, not that audio is audible.
-## Aggregated requests are subject to voice limits when flushed. Suppressed requests return false.
+## true は再生を要求したか、リクエストを集約待ちに登録したことを示す。実際に音が鳴ったかどうかは示さない。
+## 集約したリクエストには、まとめて処理する時点でボイス数の上限を適用する。抑制されたリクエストは false を返す。
 func request(sound_request: SoundRequest) -> bool:
 	if sound_request == null:
 		return false
@@ -130,7 +130,7 @@ func _should_flush_pending(
 	current_time_usec: int
 ) -> bool:
 	if pending.aggregation_window <= 0.0:
-		# A zero window still combines requests within one process frame.
+		# 集約時間がゼロでも、同じ処理フレーム内のリクエストはまとめる。
 		return pending.first_frame < current_frame
 
 	var elapsed_usec := current_time_usec - pending.first_request_usec

@@ -9,7 +9,7 @@ extends Node
 var _grid: Dictionary[Vector2i, Array] = {}
 
 
-## Requests displacement only. Enemy resolves every request against world collision.
+## ここでは移動量を要求するまで。Enemy が要求ごとにステージとの衝突を考慮して処理する。
 func calculate(enemies: Array[Enemy], delta: float, goal: Vector2) -> void:
 	_grid.clear()
 	var largest_radius := 1.0
@@ -49,7 +49,7 @@ func _separate(
 	correction += maxf(0.0, minimum - distance) * stiffness
 	var weight_a := 0.5
 	if a.move_speed > 0.0 and b.move_speed > 0.0:
-		# Right of way breaks symmetric jams at a one-enemy-wide exit.
+		# 敵が1体ずつしか通れない出口で互いに進路を塞いだ場合は、通行に優先順位を付けて解消する。
 		var distance_a := a.global_position.distance_squared_to(goal)
 		var distance_b := b.global_position.distance_squared_to(goal)
 		var a_first := distance_a < distance_b or (is_equal_approx(distance_a, distance_b)

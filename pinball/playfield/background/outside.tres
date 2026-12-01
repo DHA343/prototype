@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://pinball/playfield/background/outside.gdshader" id="1_outside"]
+
+[sub_resource type="Gradient" id="Gradient_outside"]
+colors = PackedColorArray(0.16, 0.23, 0.3, 1, 0.025, 0.04, 0.065, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_outside"]
+gradient = SubResource("Gradient_outside")
+
+[resource]
+shader = ExtResource("1_outside")
+shader_parameter/gradient_texture = SubResource("GradientTexture1D_outside")

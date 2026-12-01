@@ -9,13 +9,13 @@ var enemies: Array[Enemy] = []
 var _spawn_position: Vector2
 var _respawn_remaining: float = 0.0
 
-@onready var ball: PinballBall = $Playfield/Ball
-@onready var flippers: PinballFlippers = $Playfield/Flippers
-@onready var boundary: PinballBoundary = $Playfield/Boundary
+@onready var ball: PinballBall = $LowResolutionLayer/Ball
+@onready var flippers: PinballFlippers = $LowResolutionLayer/Flippers
+@onready var boundary: PinballBoundary = $LowResolutionLayer/Boundary
 @onready var spawner: EnemySpawner = $EnemySpawner
 @onready var routes: EnemyRoutes = $Routes
 @onready var crowd: CrowdManager = $CrowdManager
-@onready var launcher := get_node_or_null("Playfield/MissileLauncher") as MissileLauncher
+@onready var launcher := get_node_or_null("LowResolutionLayer/MissileLauncher") as MissileLauncher
 @onready var _sound: WorldSoundOutput = $WorldSoundOutput
 
 
@@ -25,7 +25,7 @@ func _ready() -> void:
 	ball.sound_requested.connect(_sound.request)
 	_spawn_position = ball.global_position
 	var bumpers: Array[PinballBumper] = []
-	for child: Node in $Playfield.find_children("*", "", true, false):
+	for child: Node in $LowResolutionLayer.find_children("*", "", true, false):
 		var bumper := child as PinballBumper
 		if bumper != null:
 			bumpers.append(bumper)
@@ -59,7 +59,7 @@ func advance(delta: float) -> void:
 		_respawn_remaining -= delta
 		if _respawn_remaining <= 0:
 			reset_ball()
-	# Resolve exits after all motion, so removal never mutates the movement iteration.
+	# 移動処理中に反復対象が変わらないよう、すべての移動が終わってから退出を処理する。
 	for index in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[index]
 		if boundary.has_exited(enemy.global_position, enemy.radius):
@@ -79,9 +79,9 @@ func reset_ball() -> void:
 	place_ball(_spawn_position)
 
 
-## Returns the predicted directed shot velocity in world coordinates, or zero.
+## 予測した打球の方向付き速度をワールド座標系で返す。予測できない場合はゼロベクトルを返す。
 func predict_shot() -> Vector2:
-	return $Playfield/ShotGuide.predict_shot()
+	return $LowResolutionLayer/ShotGuide.predict_shot()
 
 
 func _advance_enemies(delta: float, _swings: Array[PinballFlipper.Swing]) -> void:
@@ -100,12 +100,14 @@ func _can_spawn_enemy(point: Vector2, radius: float) -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
 	query.transform = Transform2D(0.0, point)
-	query.collision_mask = 7
+	query.collision_mask = CollisionLayers.PLAYFIELD
 	if not ball.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return false
-	# Growing enemies reserve space before their ball collision becomes active.
+	if ball.active and point.distance_to(ball.global_position) < shape.radius + ball.radius:
+		return false
+	# 成長中の敵も出現位置を確保する。
 	for enemy: Enemy in enemies:
-		if point.distance_to(enemy.global_position) < radius + enemy.radius + 1.5:
+		if point.distance_to(enemy.global_position) < shape.radius + enemy.radius:
 			return false
 	return true
 

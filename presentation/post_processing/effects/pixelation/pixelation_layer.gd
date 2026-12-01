@@ -1,8 +1,8 @@
 class_name PixelationLayer
 extends CanvasLayer
 
-## Pixelates this layer before compositing it over the unfiltered background.
-## Its world nodes retain the main Viewport's physics, input, and Z ordering.
+## このレイヤーにピクセル化を適用してから、未処理の背景に重ねる。
+## このレイヤーのワールド内のノードは、メインの Viewport の物理処理・入力処理・Z 順序を維持する。
 
 const LAYER_SHADER: Shader = preload("./pixelation_layer.gdshader")
 
@@ -15,7 +15,7 @@ const LAYER_SHADER: Shader = preload("./pixelation_layer.gdshader")
 			_update_material()
 
 @export var post_processing: PostProcessing
-## Zero keeps output-resolution rendering; a positive size renders the layer at a fixed resolution.
+## 0 では出力解像度で描画する。正のサイズを指定すると、レイヤーを固定解像度で描画する。
 @export var render_resolution: Vector2i = Vector2i.ZERO
 
 var _main_viewport: Viewport
@@ -42,8 +42,8 @@ func _ready() -> void:
 	follow_viewport_enabled = true
 	_sync_viewport()
 
-	# Keep the world nodes in the main Viewport for physics and input.
-	# Only their canvas is rendered separately, including every Z index.
+	# 物理と入力を処理できるよう、ワールド内のノードはメインの Viewport に残す。
+	# これらのノードのキャンバスだけを分けて、すべての Z インデックスを含めて描画する。
 	var output := CanvasLayer.new()
 	output.name = "Image"
 	output.layer = RenderLayers.LAYER_1_OUTPUT
@@ -67,7 +67,7 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	# Detach the layer before its child Viewport is released.
+	# 子の Viewport が解放される前にレイヤーを切り離す。
 	custom_viewport = _main_viewport
 	_disconnect_pixelation()
 

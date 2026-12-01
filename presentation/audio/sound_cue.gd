@@ -1,7 +1,7 @@
 @tool
 class_name SoundCue
 extends Resource
-## Treat cue settings as immutable while requests or voices are active.
+## 再生リクエストやボイスが有効な間は、設定を変更しない。
 
 enum PlaybackMode {
 	IMMEDIATE,

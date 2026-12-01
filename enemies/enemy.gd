@@ -8,11 +8,6 @@ signal sound_requested(request: SoundRequest)
 
 enum ExitReason { KILLED, ESCAPED }
 
-enum BallHitReaction {
-	STAGGER,
-	KNOCKBACK,
-}
-
 const MAX_CONTACTS: int = 8
 
 @export_group("Body")
@@ -20,7 +15,6 @@ const MAX_CONTACTS: int = 8
 	set(value):
 		radius = value
 		_refresh_shape()
-@export_range(0.0, 1.0, 0.01) var restitution: float = 0.8
 
 @export_group("Movement")
 @export_range(0.0, 600.0, 15.0, "suffix:px/s") var move_speed: float = 120.0
@@ -61,12 +55,20 @@ var _spawn_elapsed: float = 0.0
 var _visual_scale: float = 1.0
 var _spring_velocity: float = 0.0
 
+@onready var hurtbox: Hurtbox = $Hurtbox
 @onready var _collision: CollisionShape2D = $CollisionShape2D
 
 
+static func hurtboxes(enemies: Array[Enemy]) -> Array[Hurtbox]:
+	var shapes: Array[Hurtbox] = []
+	for enemy: Enemy in enemies:
+		if is_instance_valid(enemy) and enemy.active:
+			shapes.append(enemy.hurtbox)
+	return shapes
+
+
 func _ready() -> void:
-	collision_layer = 0 if not Engine.is_editor_hint() else 4
-	collision_mask = 2
+	hurtbox.receiver = _receive_hit
 	current_health = max_health
 	_visual_scale = 1.0 if Engine.is_editor_hint() else 0.1
 	_refresh_shape()
@@ -122,37 +124,39 @@ func knockback_velocity() -> Vector2:
 	return _knockback_initial * ratio * ratio
 
 
-func receive_ball_hit(
-	amount: float, point: Vector2, impulse: Vector2, reaction: BallHitReaction,
-) -> void:
-	var staggers := reaction == BallHitReaction.STAGGER
-	if not receive_hit(amount, point, impulse, not staggers):
-		return
-	_stagger_remaining = stagger_duration if staggers else 0.0
-	if _stagger_remaining > 0.0:
-		_movement_velocity = Vector2.ZERO
-		_repath_remaining = 0.0
+func can_receive_hit() -> bool:
+	return active and _spawn_elapsed >= grow_duration
 
 
-func receive_hit(
-	amount: float, point: Vector2, impulse: Vector2, applies_knockback: bool = true,
-) -> bool:
-	if not active or _spawn_elapsed < grow_duration:
+func can_be_tracked() -> bool:
+	return active and _spawn_elapsed >= grow_duration
+
+
+func _receive_hit(hit: HitData) -> bool:
+	if not can_receive_hit():
 		return false
-	current_health = maxf(0.0, current_health - maxf(amount, 0.0))
+	current_health = maxf(0.0, current_health - maxf(hit.damage, 0.0))
+	var staggers := hit.reaction == HitData.Reaction.STAGGER
+	var applies_knockback := not staggers and (
+		hit.reaction == HitData.Reaction.DAMAGE or hit.impulse != Vector2.ZERO)
 	if applies_knockback:
-		var impulse_velocity := impulse * (1.0 - knockback_resistance)
+		var impulse_velocity := hit.impulse * (1.0 - knockback_resistance)
 		_knockback_initial = (knockback_velocity() + impulse_velocity).limit_length(max_knockback)
 		_knockback_elapsed = 0.0
 	_spawn_elapsed = grow_duration
 	_visual_scale = 1.0 + hit_scale_pull
 	_spring_velocity = 0.0
 	queue_redraw()
-	damaged.emit(amount, point, _knockback_initial if applies_knockback else Vector2.ZERO)
+	damaged.emit(hit.damage, hit.point, _knockback_initial if applies_knockback else Vector2.ZERO)
 	if current_health <= 0.0:
 		if death_cue != null:
 			sound_requested.emit(SoundRequest.new(death_cue, global_position, self))
 		finish(ExitReason.KILLED)
+	if hit.reaction != HitData.Reaction.DAMAGE:
+		_stagger_remaining = stagger_duration if staggers else 0.0
+		if _stagger_remaining > 0.0:
+			_movement_velocity = Vector2.ZERO
+			_repath_remaining = 0.0
 	return true
 
 
@@ -160,7 +164,7 @@ func finish(reason: ExitReason) -> void:
 	if not active:
 		return
 	active = false
-	collision_layer = 0
+	hurtbox.collision.set_deferred("disabled", true)
 	visible = false
 	removed.emit(self, reason)
 	queue_free()
@@ -186,8 +190,6 @@ func _advance_presentation(delta: float) -> void:
 	if was_growing:
 		var ratio := clampf(_spawn_elapsed / grow_duration, 0.0, 1.0)
 		_visual_scale = lerpf(0.1, spawn_peak, 1.0 - (1.0 - ratio) * (1.0 - ratio))
-		if _spawn_elapsed >= grow_duration:
-			collision_layer = 4
 	else:
 		_spring_velocity += (-spring_stiffness * (_visual_scale - 1.0)
 			- spring_damping * _spring_velocity) * delta
@@ -202,3 +204,4 @@ func _refresh_shape() -> void:
 		var circle := CircleShape2D.new()
 		circle.radius = radius
 		_collision.shape = circle
+		hurtbox.collision.shape = circle

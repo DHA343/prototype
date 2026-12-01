@@ -71,7 +71,7 @@ func _exit_tree() -> void:
 
 
 func _on_effect_changed() -> void:
-	# A queued Resource notification can outlive a PostProcessing rebuild.
+	# キューに入った Resource の通知は、PostProcessing の再構築後に届くことがある。
 	if not is_inside_tree():
 		return
 	_update_parameters()
@@ -99,8 +99,8 @@ func _replay_core() -> void:
 	layer.layer = _layer_index
 	_core_viewport.add_child(layer)
 
-	# Replay only the passes up to this Core, including preceding effects on its layer.
-	# The current-frame dependency chain avoids feeding yesterday's Bloom back into itself.
+	# 同じレイヤー上の先行エフェクトを含め、この Core までのパスだけを再実行する。
+	# 同じフレーム内の出力だけに依存させ、前フレームの Bloom が自身の入力に戻るのを防ぐ。
 	for preceding: PassSourceContext.Pass in _context.preceding_passes:
 		var copy := BackBufferCopy.new()
 		copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -180,7 +180,7 @@ func _sync_viewports() -> void:
 		RenderingServer.viewport_set_canvas_stacking(
 			_core_viewport.get_viewport_rid(), canvas, layer.layer, 0
 		)
-		# Shared canvases retain their World2D parent, which already applies camera follow.
+		# 共有キャンバスは親の World2D を維持する。カメラ追従はその World2D ですでに適用されている。
 		RenderingServer.viewport_set_canvas_transform(
 			_core_viewport.get_viewport_rid(), canvas, layer.transform
 		)

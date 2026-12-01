@@ -15,7 +15,7 @@ vec3 cell_emission(vec2 fragment_position, vec2 screen_uv, vec2 pixel_size) {
 	float row_offset = mask_row_offset(
 		fragment_position.y, mask_pitch, float(row_height), mask_pattern);
 	float pixel_left = fragment_position.x - 0.5;
-	// Preserve RGB's center alignment. G/M uses pixel boundaries so a 2px pair stays visible.
+	// RGB は中心揃えを維持する。G/M はピクセル境界を基準にし、2ピクセル幅の1組が見えるようにする。
 	float alignment = mask_pattern == 2 ? 0.0 : 0.5;
 	vec3 emission = vec3(0.0);
 	for (int sample_x = 0; sample_x < 4; sample_x++) {
@@ -27,7 +27,7 @@ vec3 cell_emission(vec2 fragment_position, vec2 screen_uv, vec2 pixel_size) {
 			mask_pitch, mask_pattern, alignment);
 		emission += screen_rgb * coverage;
 	}
-	// Coverage includes sample area; compensate each channel's emitting occupancy.
+	// 被覆率にはサンプルの面積が含まれる。各チャンネルが発光する面積の割合で補正する。
 	return emission * (mask_pattern == 2 ? 2.0 : 3.0);
 }
 

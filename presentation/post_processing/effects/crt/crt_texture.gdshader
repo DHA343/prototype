@@ -17,12 +17,12 @@ float variation_hash(ivec2 lattice_cell) {
 
 
 float lattice_variation(ivec2 cell) {
-	// Remove local low frequencies; this is high-pass random, not a blue-noise texture.
+	// 局所的な低周波成分を取り除く。ブルーノイズテクスチャは使わず、乱数にハイパス処理をかける。
 	float neighbors = variation_hash(cell + ivec2(-1, 0))
 		+ variation_hash(cell + ivec2(1, 0))
 		+ variation_hash(cell + ivec2(0, -1))
 		+ variation_hash(cell + ivec2(0, 1));
-	// Match the unbounded variance to the original before limiting the tails.
+	// 分布の裾を制限する前に、値域を制限していない状態での分散を元の乱数とそろえる。
 	return clamp((variation_hash(cell) - 0.25 * neighbors) * 0.894427191, -1.0, 1.0);
 }
 

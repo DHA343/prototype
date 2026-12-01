@@ -18,14 +18,14 @@ func _run() -> void:
 	seed(17)
 	_lab = MAIN.instantiate() as PinballLab
 	_lab.get_node("EnemySpawner").enabled = false
-	_lab.get_node("Playfield/MissileLauncher").free()
+	_lab.get_node("LowResolutionLayer/MissileLauncher").free()
 	var layout := Node2D.new()
 	layout.name = "Layout"
 	var obstacles := Node2D.new()
 	obstacles.name = "Obstacles"
-	_lab.get_node("Playfield").add_child(layout)
+	_lab.get_node("LowResolutionLayer").add_child(layout)
 	layout.add_child(obstacles)
-	for child: Node in _lab.get_node("Playfield").find_children("*", "", true, false):
+	for child: Node in _lab.get_node("LowResolutionLayer").find_children("*", "", true, false):
 		if child is PinballBumper:
 			child.hit_sound = null
 			child.owner = null
@@ -107,7 +107,7 @@ func _test_routes() -> void:
 		_lab.advance(1.0 / 60.0)
 		if escaped[0] > 0:
 			break
-		for child: Node in _lab.get_node("Playfield").find_children("*", "", true, false):
+		for child: Node in _lab.get_node("LowResolutionLayer").find_children("*", "", true, false):
 			if child is PinballBumper:
 				_check(enemy.global_position.distance_to(child.global_position) >= enemy.radius + child.radius - 0.15,
 					"Enemy does not penetrate a bumper while following its path")
@@ -142,7 +142,8 @@ func _test_walls_and_crowd() -> void:
 	var enemy := _add(left + Vector2(30.6, 0.0))
 	enemy.move_speed = 0.0
 	enemy.prepare(0.2)
-	enemy.receive_hit(0.0, enemy.global_position, Vector2.LEFT * 3600.0)
+	enemy.hurtbox.receive_hit(HitData.new(_lab, 0.0, enemy.global_position,
+		HitData.Reaction.KNOCKBACK, Vector2.LEFT * 3600.0))
 	for _step in 100:
 		_lab.advance(TEST_STEP)
 		_check(enemy.global_position.x >= left.x + enemy.radius - 0.15,
@@ -172,8 +173,9 @@ func _test_flippers() -> void:
 			var enemy := _add(middle + normal * 36.0)
 			enemy.move_speed = 0.0
 			enemy.prepare(0.2)
-			enemy.receive_hit(0.0, middle, -normal * 600.0)
-			# Keep this pose stationary while testing its actual collision surface.
+			enemy.hurtbox.receive_hit(HitData.new(_lab, 0.0, middle,
+				HitData.Reaction.KNOCKBACK, -normal * 600.0))
+			# この姿勢を固定し、実際の衝突面を検証する。
 			for _step in 40:
 				enemy.prepare(TEST_STEP)
 				enemy.advance(TEST_STEP)
@@ -225,8 +227,6 @@ func _test_flippers() -> void:
 
 func _test_combat() -> void:
 	var base_damage := _lab.ball.damage
-	var base_pierces_enemies := _lab.ball.pierces_enemies
-	_lab.ball.pierces_enemies = false
 	_lab.ball.damage = 10.0
 	var enemy := _add(Vector2(960.0, 720.0))
 	enemy.move_speed = 0.0
@@ -235,25 +235,21 @@ func _test_combat() -> void:
 	enemy.damaged.connect(func(_damage: float, _point: Vector2, _knockback: Vector2) -> void: hits[0] += 1)
 	_lab.ball.max_speed = 3600.0
 	_lab.place_ball(enemy.global_position + Vector2.UP * (_lab.ball.radius + enemy.radius + 6.0), Vector2.DOWN * 1200.0)
-	_lab.ball.advance(0.02)
-	_check(absf(_lab.ball.velocity.y + 960.0) < 1.0, "Ball reflects from the enemy")
+	_lab.ball.advance(0.02, [], _lab.enemies)
+	_check(_lab.ball.velocity.is_equal_approx(Vector2.DOWN * 1200.0),
+		"Ball passes the enemy at the incoming velocity")
 	_check(absf(enemy.current_health - 88.0) < 0.01, "Damage includes base and ball-speed terms")
 	_check(enemy.knockback_velocity() == Vector2.ZERO, "An ordinary ball hit applies no impulse")
 	_check(is_equal_approx(enemy._stagger_remaining, enemy.stagger_duration),
 		"An ordinary ball hit starts stagger")
 	for _step in 12:
-		_lab.ball.advance(TEST_STEP)
+		_lab.ball.advance(TEST_STEP, [], _lab.enemies)
 	_check(hits[0] == 1, "A continuous contact does not damage repeatedly")
-	enemy.velocity = Vector2.DOWN * 120.0
-	_lab.place_ball(enemy.global_position + Vector2.UP * (_lab.ball.radius + enemy.radius + 6.0),
-		Vector2.DOWN * 1200.0)
-	_lab.ball.advance(0.02)
-	_check(absf(_lab.ball.velocity.y + 744.0) < 1.0, "Reflection considers the enemy's actual velocity")
 	var sound_count := [0]
 	enemy.death_cue = load("res://enemies/death.tres") as SoundCue
 	enemy.sound_requested.disconnect(_lab.get_node("WorldSoundOutput").request)
 	enemy.sound_requested.connect(func(_request: SoundRequest) -> void: sound_count[0] += 1)
-	enemy.receive_hit(1000.0, enemy.global_position, Vector2.DOWN * 300.0)
+	enemy.hurtbox.receive_hit(HitData.new(_lab, 1000.0, enemy.global_position))
 	_check(not enemy.active and _lab.enemies.is_empty(), "Death removes the enemy once")
 	_check(sound_count[0] == 1, "Lethal hit requests the archived death sound")
 	enemy.finish(Enemy.ExitReason.ESCAPED)
@@ -265,16 +261,15 @@ func _test_combat() -> void:
 	_lab.ball.damage = 1000.0
 	_lab.place_ball(lethal.global_position + Vector2.UP * (_lab.ball.radius + lethal.radius + 6.0),
 		Vector2.DOWN * 1200.0)
-	_lab.ball.advance(0.02)
-	_check(not lethal.active and _lab.ball.velocity.y < -300.0, "A lethal contact still reflects the ball")
+	_lab.ball.advance(0.02, [], _lab.enemies)
+	_check(not lethal.active and _lab.ball.velocity.is_equal_approx(Vector2.DOWN * 1200.0),
+		"A lethal contact leaves the ball moving through the enemy")
 	_lab.ball.damage = base_damage
-	_lab.ball.pierces_enemies = base_pierces_enemies
 	await _clear()
 	_lab.place_ball(Vector2(1800.0, 90.0))
 
 
 func _test_piercing() -> void:
-	_check(_lab.ball.pierces_enemies, "Main enables piercing")
 	var first := _add(Vector2(780.0, 700.0))
 	var second := _add(Vector2(900.0, 700.0))
 	for enemy: Enemy in [first, second]:

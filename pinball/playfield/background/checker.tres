@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://pinball/playfield/background/checker.gdshader" id="1_checker"]
+
+[resource]
+shader = ExtResource("1_checker")

@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://dvdsb43n7d23u"]
 
 [ext_resource type="Script" uid="uid://bf68tj2oh7sco" path="res://main/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://pinball/boundary.tscn" id="2_boundary"]
-[ext_resource type="Script" uid="uid://ccxy8hkpg3ugv" path="res://pinball/ball.gd" id="3_ball"]
-[ext_resource type="PackedScene" path="res://pinball/bumper.tscn" id="4_bumper"]
+[ext_resource type="PackedScene" path="res://pinball/playfield/boundary.tscn" id="2_boundary"]
+[ext_resource type="Script" uid="uid://ccxy8hkpg3ugv" path="res://pinball/ball/ball.gd" id="3_ball"]
+[ext_resource type="PackedScene" path="res://pinball/bumpers/bumper.tscn" id="4_bumper"]
 [ext_resource type="Script" uid="uid://bsop2brtcjspr" path="res://presentation/audio/world_sound_output.gd" id="5_audio"]
 [ext_resource type="PackedScene" uid="uid://1cph7125gclc" path="res://presentation/post_processing/post_processing.tscn" id="6_post"]
 [ext_resource type="Script" uid="uid://e6n5u5pvxfy8" path="res://presentation/post_processing/effects/pixelation/pixelation_layer.gd" id="7_layer"]
@@ -13,21 +13,22 @@
 [ext_resource type="Script" uid="uid://chw0eypgejfm3" path="res://enemies/spawner.gd" id="11_spawner"]
 [ext_resource type="Script" uid="uid://bawug645gica2" path="res://enemies/routes.gd" id="12_routes"]
 [ext_resource type="Script" uid="uid://bn2q3aont3gnx" path="res://enemies/crowd.gd" id="13_crowd"]
-[ext_resource type="Script" uid="uid://bvk5k2uiadu35" path="res://pinball/shot_guide.gd" id="14_guide"]
-[ext_resource type="Script" uid="uid://5w4c2ri6yxhh" path="res://pinball/flippers.gd" id="15_flippers"]
-[ext_resource type="PackedScene" path="res://pinball/flipper.tscn" id="16_flipper"]
+[ext_resource type="Script" uid="uid://bvk5k2uiadu35" path="res://pinball/shot_guide/shot_guide.gd" id="14_guide"]
+[ext_resource type="Script" uid="uid://5w4c2ri6yxhh" path="res://pinball/flippers/flippers.gd" id="15_flippers"]
+[ext_resource type="PackedScene" path="res://pinball/flippers/flipper.tscn" id="16_flipper"]
 [ext_resource type="PackedScene" path="res://missiles/launcher.tscn" id="17_launcher"]
 [ext_resource type="Script" uid="uid://b5sv3n6bxuavn" path="res://debug/enemy_summon.gd" id="18_debug_summon"]
 [ext_resource type="PackedScene" path="res://missiles/homing_2.tscn" id="19_homing"]
-[ext_resource type="Script" uid="uid://c2u5qrf72mtbb" path="res://pinball/ball_trail.gd" id="20_trail"]
-[ext_resource type="Script" uid="uid://by24etl70605d" path="res://pinball/ball_visual.gd" id="21_visual"]
-[ext_resource type="Material" uid="uid://cy3c208ylouii" path="res://pinball/silver_band.tres" id="22_band"]
-[ext_resource type="Script" uid="uid://cfcdvhlljdv8f" path="res://pinball/ball_outline.gd" id="23_outline"]
-[ext_resource type="Shader" uid="uid://dj0yhpolusyxb" path="res://pinball/ball_trail.gdshader" id="24_trail_shader"]
+[ext_resource type="Script" uid="uid://c2u5qrf72mtbb" path="res://pinball/ball/ball_trail.gd" id="20_trail"]
+[ext_resource type="Script" uid="uid://by24etl70605d" path="res://pinball/ball/ball_visual.gd" id="21_visual"]
+[ext_resource type="Material" uid="uid://cy3c208ylouii" path="res://pinball/ball/silver_band.tres" id="22_band"]
+[ext_resource type="Script" uid="uid://cfcdvhlljdv8f" path="res://pinball/ball/ball_outline.gd" id="23_outline"]
+[ext_resource type="Shader" uid="uid://dj0yhpolusyxb" path="res://pinball/ball/ball_trail.gdshader" id="24_trail_shader"]
 [ext_resource type="Script" uid="uid://b2vmsfy0r20hs" path="res://debug/collision_overlay.gd" id="25_collision_overlay"]
 [ext_resource type="PackedScene" path="res://debug/key_guide.tscn" id="26_key_guide"]
+[ext_resource type="PackedScene" path="res://pinball/playfield/background/background.tscn" id="27_background"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_n53tw"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_d00gp"]
 radius = 24.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
@@ -35,7 +36,7 @@ shader = ExtResource("24_trail_shader")
 shader_parameter/edge_color_end = 0.75
 
 [sub_resource type="Gradient" id="Gradient_trail"]
-colors = PackedColorArray(0.38431373, 0.92941177, 0.8627451, 1, 0.43137255, 0.65882355, 1, 1)
+colors = PackedColorArray(0.38431373, 0.92941177, 0.8627451, 1, 0.43137255, 0.65882355, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="GradientTexture1D_trail"]
 gradient = SubResource("Gradient_trail")
@@ -43,12 +44,12 @@ gradient = SubResource("Gradient_trail")
 [node name="Main" type="Node2D" unique_id=2043606413]
 script = ExtResource("1_main")
 
-[node name="Playfield" type="CanvasLayer" parent="." unique_id=172764747 node_paths=PackedStringArray("post_processing")]
+[node name="LowResolutionLayer" type="CanvasLayer" parent="." unique_id=172764747 node_paths=PackedStringArray("post_processing")]
 script = ExtResource("7_layer")
 post_processing = NodePath("../PostProcessing")
 render_resolution = Vector2i(640, 360)
 
-[node name="Boundary" parent="Playfield" unique_id=1154390745 instance=ExtResource("2_boundary")]
+[node name="Boundary" parent="LowResolutionLayer" unique_id=1154390745 instance=ExtResource("2_boundary")]
 position = Vector2(960, 6)
 width = 957.0
 height = 1074.0
@@ -60,7 +61,7 @@ lower_corner_radius = 15.0
 start_distance = 180.0
 wall_restitution = 0.45
 
-[node name="Flippers" type="Node2D" parent="Playfield" unique_id=483592109]
+[node name="Flippers" type="Node2D" parent="LowResolutionLayer" unique_id=483592109]
 script = ExtResource("15_flippers")
 swing_angle = 18.0
 raise_speed = 600.0
@@ -68,47 +69,47 @@ root_knockback_window = 0.38
 tip_knockback_window = 0.38
 pass_until_descending = true
 
-[node name="LeftFlipper" parent="Playfield/Flippers" unique_id=472308079 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
+[node name="LeftFlipper" parent="LowResolutionLayer/Flippers" unique_id=472308079 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
 position = Vector2(655.2057, 1019.6005)
 rotation = 0.18325953
 pivot_socket = NodePath("../../Boundary/LeftPivot")
 tip_socket = NodePath("../../Boundary/LeftTip")
 
-[node name="RightFlipper" parent="Playfield/Flippers" unique_id=836034419 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
+[node name="RightFlipper" parent="LowResolutionLayer/Flippers" unique_id=836034419 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
 position = Vector2(1264.7944, 1019.6005)
 rotation = 2.9583333
 pivot_socket = NodePath("../../Boundary/RightPivot")
 tip_socket = NodePath("../../Boundary/RightTip")
 side = 1
 
-[node name="Ball" type="CharacterBody2D" parent="Playfield" unique_id=361712701]
+[node name="Ball" type="CharacterBody2D" parent="LowResolutionLayer" unique_id=361712701]
 position = Vector2(780, 540)
-collision_mask = 6
+collision_layer = 0
+collision_mask = 1
 script = ExtResource("3_ball")
 radius = 24.0
 gravity = 1500.0
 max_speed = 3600.0
-pierces_enemies = true
 damage = 50.0
 hit_sound = ExtResource("8_sound")
 aura_color = Color(0.38431373, 0.92941177, 0.8627451, 1)
 metadata/_edit_group_ = true
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Ball" unique_id=1980512776]
-shape = SubResource("CircleShape2D_n53tw")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LowResolutionLayer/Ball" unique_id=1980512776]
+shape = SubResource("CircleShape2D_d00gp")
 
-[node name="Outline" type="Node2D" parent="Playfield/Ball" unique_id=2113491907]
+[node name="Outline" type="Node2D" parent="LowResolutionLayer/Ball" unique_id=2113491907]
 script = ExtResource("23_outline")
 radius = 24.0
 tint = Color(0.38431373, 0.92941177, 0.8627451, 1)
 
-[node name="Sphere" type="Node2D" parent="Playfield/Ball" unique_id=1266069448]
+[node name="Sphere" type="Node2D" parent="LowResolutionLayer/Ball" unique_id=1266069448]
 material = ExtResource("22_band")
 script = ExtResource("21_visual")
 radius = 24.0
 knockback_color = Color(0.96, 0.18, 0.2, 1)
 
-[node name="Trail" type="Line2D" parent="Playfield/Ball" unique_id=1772912489]
+[node name="Trail" type="Line2D" parent="LowResolutionLayer/Ball" unique_id=1772912489]
 top_level = true
 z_index = -1
 material = SubResource("ShaderMaterial_trail")
@@ -118,17 +119,17 @@ joint_mode = 2
 script = ExtResource("20_trail")
 width_scale = 1.1
 
-[node name="Bumper" parent="Playfield" unique_id=721098814 instance=ExtResource("4_bumper")]
+[node name="Bumper" parent="LowResolutionLayer" unique_id=721098814 instance=ExtResource("4_bumper")]
 position = Vector2(705, 288)
 
-[node name="Bumper2" parent="Playfield" unique_id=1218309574 instance=ExtResource("4_bumper")]
+[node name="Bumper2" parent="LowResolutionLayer" unique_id=1218309574 instance=ExtResource("4_bumper")]
 position = Vector2(1215, 288)
 
-[node name="Bumper3" parent="Playfield" unique_id=1335068592 instance=ExtResource("4_bumper")]
+[node name="Bumper3" parent="LowResolutionLayer" unique_id=1335068592 instance=ExtResource("4_bumper")]
 position = Vector2(960, 474)
 radius = 60.0
 
-[node name="MissileLauncher" parent="Playfield" unique_id=2131053223 instance=ExtResource("17_launcher")]
+[node name="MissileLauncher" parent="LowResolutionLayer" unique_id=2131053223 instance=ExtResource("17_launcher")]
 missile_scene = ExtResource("19_homing")
 volley_size = 2
 spread = 180.0
@@ -136,32 +137,33 @@ shot_interval = 0.0
 minimum_launch_speed = 60.0
 maximum_launch_speed = 580.0
 
-[node name="SpawnArea" type="Node2D" parent="Playfield" unique_id=1165301394]
+[node name="SpawnArea" type="Node2D" parent="LowResolutionLayer" unique_id=1165301394]
 position = Vector2(960, 120)
 script = ExtResource("10_spawn_area")
 
-[node name="DebugSummon" type="Node2D" parent="Playfield" unique_id=1153586074 node_paths=PackedStringArray("spawner")]
+[node name="DebugSummon" type="Node2D" parent="LowResolutionLayer" unique_id=1153586074 node_paths=PackedStringArray("spawner")]
 script = ExtResource("18_debug_summon")
 spawner = NodePath("../../EnemySpawner")
 
-[node name="ShotGuide" type="Node2D" parent="Playfield" unique_id=1909654514 node_paths=PackedStringArray("lab")]
+[node name="ShotGuide" type="Node2D" parent="LowResolutionLayer" unique_id=1909654514 node_paths=PackedStringArray("lab")]
 script = ExtResource("14_guide")
 lab = NodePath("../..")
 
-[node name="CollisionOverlay" type="Node2D" parent="Playfield" unique_id=364342328 node_paths=PackedStringArray("boundary_visual", "enemy_visuals")]
+[node name="CollisionOverlay" type="Node2D" parent="LowResolutionLayer" unique_id=364342328 node_paths=PackedStringArray("boundary_visual", "enemy_visuals", "background_visual")]
 visible = false
 visibility_layer = 2
 z_index = 100
 script = ExtResource("25_collision_overlay")
 boundary_visual = NodePath("../Boundary")
 enemy_visuals = NodePath("../../Enemies")
+background_visual = NodePath("../../Background")
 
 [node name="Enemies" type="Node2D" parent="." unique_id=1405321490]
 
 [node name="EnemySpawner" type="Node" parent="." unique_id=1347142709 node_paths=PackedStringArray("spawn_area", "spawn_parent")]
 script = ExtResource("11_spawner")
 enemy_scene = ExtResource("9_enemy")
-spawn_area = NodePath("../Playfield/SpawnArea")
+spawn_area = NodePath("../LowResolutionLayer/SpawnArea")
 spawn_parent = NodePath("../Enemies")
 
 [node name="Routes" type="Node" parent="." unique_id=1098445792]
@@ -175,6 +177,9 @@ script = ExtResource("5_audio")
 
 [node name="PostProcessing" parent="." unique_id=83329764 instance=ExtResource("6_post")]
 
-[node name="DebugKeys" parent="." instance=ExtResource("26_key_guide")]
+[node name="DebugKeys" parent="." unique_id=1691462895 instance=ExtResource("26_key_guide")]
 
-[connection signal="bumper_hit" from="." to="Playfield/MissileLauncher" method="fire_from"]
+[node name="Background" parent="." node_paths=PackedStringArray("boundary") instance=ExtResource("27_background")]
+boundary = NodePath("../LowResolutionLayer/Boundary")
+
+[connection signal="bumper_hit" from="." to="LowResolutionLayer/MissileLauncher" method="fire_from"]
