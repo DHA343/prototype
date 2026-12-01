@@ -26,8 +26,7 @@ var _playfield_mask: int
 
 
 func _ready() -> void:
-	# 境界は実行時にコライダーを生成するため、シーン上の owner がない。
-	_collisions.assign(_playfield.find_children("*", "CollisionShape2D", true, false))
+	_collisions.assign(_playfield.find_children("*", "CollisionShape2D"))
 	_boundary_alpha = boundary_visual.self_modulate.a
 	_enemies_visible = enemy_visuals.visible
 	_background_visible = background_visual.visible
@@ -65,7 +64,7 @@ func _draw_collision(collision: CollisionShape2D, to_overlay: Transform2D) -> vo
 	if not is_instance_valid(collision) or collision.disabled:
 		return
 	var body := collision.get_parent()
-	if (body is PinballFlipper and not body.visible) or (body is PinballBall and not body.active):
+	if body is PinballBall and not body.active:
 		return
 	draw_set_transform_matrix(to_overlay * collision.global_transform)
 	_draw_shape(collision.shape)

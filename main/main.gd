@@ -100,7 +100,7 @@ func _can_spawn_enemy(point: Vector2, radius: float) -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
 	query.transform = Transform2D(0.0, point)
-	query.collision_mask = CollisionLayers.PLAYFIELD
+	query.collision_mask = 1 << 0 # playfield
 	if not ball.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return false
 	if ball.active and point.distance_to(ball.global_position) < shape.radius + ball.radius:

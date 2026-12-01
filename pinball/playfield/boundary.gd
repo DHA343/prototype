@@ -104,10 +104,6 @@ var opening_center: Vector2:
 	get:
 		return Vector2(opening_offset.x, height - opening_offset.y)
 
-var _walls: StaticBody2D
-var _lower: StaticBody2D
-var _wall_shape: ConcavePolygonShape2D
-var _lower_shape: ConcavePolygonShape2D
 var _outline: PackedVector2Array = PackedVector2Array()
 var _static_segments: PackedVector2Array = PackedVector2Array()
 var _rebuild_pending: bool = false
@@ -115,13 +111,12 @@ var _rebuild_pending: bool = false
 @onready var _sockets: Array[PinballSocket] = [
 	$LeftPivot, $LeftTip, $RightPivot, $RightTip,
 ]
+@onready var _lower: StaticBody2D = $Lower
+@onready var _wall_shape: ConcavePolygonShape2D = $Walls/CollisionShape2D.shape
+@onready var _lower_shape: ConcavePolygonShape2D = $Lower/CollisionShape2D.shape
 
 
 func _ready() -> void:
-	_walls = _create_surface("Walls")
-	_wall_shape = (_walls.get_child(0) as CollisionShape2D).shape as ConcavePolygonShape2D
-	_lower = _create_surface("Lower")
-	_lower_shape = (_lower.get_child(0) as CollisionShape2D).shape as ConcavePolygonShape2D
 	_rebuild()
 
 
@@ -240,18 +235,6 @@ func _schedule_rebuild() -> void:
 	if is_node_ready() and not _rebuild_pending:
 		_rebuild_pending = true
 		_rebuild.call_deferred()
-
-
-func _create_surface(surface_name: String) -> StaticBody2D:
-	var body := StaticBody2D.new()
-	body.name = surface_name
-	body.collision_layer = CollisionLayers.PLAYFIELD
-	body.collision_mask = 0
-	add_child(body, false, Node.INTERNAL_MODE_BACK)
-	var collision := CollisionShape2D.new()
-	collision.shape = ConcavePolygonShape2D.new()
-	body.add_child(collision)
-	return body
 
 
 func _rebuild() -> void:

@@ -28,7 +28,7 @@
 [ext_resource type="PackedScene" path="res://debug/key_guide.tscn" id="26_key_guide"]
 [ext_resource type="PackedScene" path="res://pinball/playfield/background/background.tscn" id="27_background"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_d00gp"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_d8vpj"]
 radius = 24.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
@@ -43,6 +43,9 @@ gradient = SubResource("Gradient_trail")
 
 [node name="Main" type="Node2D" unique_id=2043606413]
 script = ExtResource("1_main")
+
+[node name="Background" parent="." unique_id=521017197 node_paths=PackedStringArray("boundary") instance=ExtResource("27_background")]
+boundary = NodePath("../LowResolutionLayer/Boundary")
 
 [node name="LowResolutionLayer" type="CanvasLayer" parent="." unique_id=172764747 node_paths=PackedStringArray("post_processing")]
 script = ExtResource("7_layer")
@@ -85,7 +88,6 @@ side = 1
 [node name="Ball" type="CharacterBody2D" parent="LowResolutionLayer" unique_id=361712701]
 position = Vector2(780, 540)
 collision_layer = 0
-collision_mask = 1
 script = ExtResource("3_ball")
 radius = 24.0
 gravity = 1500.0
@@ -96,7 +98,7 @@ aura_color = Color(0.38431373, 0.92941177, 0.8627451, 1)
 metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LowResolutionLayer/Ball" unique_id=1980512776]
-shape = SubResource("CircleShape2D_d00gp")
+shape = SubResource("CircleShape2D_d8vpj")
 
 [node name="Outline" type="Node2D" parent="LowResolutionLayer/Ball" unique_id=2113491907]
 script = ExtResource("23_outline")
@@ -178,8 +180,5 @@ script = ExtResource("5_audio")
 [node name="PostProcessing" parent="." unique_id=83329764 instance=ExtResource("6_post")]
 
 [node name="DebugKeys" parent="." unique_id=1691462895 instance=ExtResource("26_key_guide")]
-
-[node name="Background" parent="." node_paths=PackedStringArray("boundary") instance=ExtResource("27_background")]
-boundary = NodePath("../LowResolutionLayer/Boundary")
 
 [connection signal="bumper_hit" from="." to="LowResolutionLayer/MissileLauncher" method="fire_from"]

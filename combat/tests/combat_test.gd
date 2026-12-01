@@ -24,6 +24,7 @@ func _run() -> void:
 	await _test_ball_contact()
 	await _test_ball_rebound()
 	await _test_position_recovery()
+	await _test_recovery_contact_time()
 	await _test_missiles()
 	await _test_missile_tracking()
 	for failure: String in _failures:
@@ -57,7 +58,7 @@ func _test_hurtbox_and_spawn() -> void:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = probe
 	query.transform = Transform2D(0.0, point + Vector2.RIGHT * 15.0)
-	query.collision_mask = CollisionLayers.HURTBOX
+	query.collision_mask = (1 << 1)
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	await physics_frame
@@ -124,17 +125,10 @@ func _test_ball_contact() -> void:
 
 
 func _test_ball_rebound() -> void:
-	var wall := StaticBody2D.new()
-	wall.collision_layer = CollisionLayers.PLAYFIELD
-	wall.collision_mask = 0
 	var shape := SegmentShape2D.new()
 	shape.a = Vector2.UP * 70.0
 	shape.b = Vector2.DOWN * 70.0
-	var collision := CollisionShape2D.new()
-	collision.shape = shape
-	wall.add_child(collision)
-	wall.position = Vector2(1050, 700)
-	_lab.ball.get_parent().add_child(wall)
+	var wall := _make_obstacle(Vector2(1050, 700), shape)
 	var enemy := _enemy(Vector2(900, 700))
 	var damage_events: Array[Vector2] = []
 	enemy.damaged.connect(func(_damage: float, _point: Vector2, impulse: Vector2) -> void:
@@ -158,16 +152,9 @@ func _test_ball_rebound() -> void:
 
 
 func _test_position_recovery() -> void:
-	var wall := StaticBody2D.new()
-	wall.collision_layer = CollisionLayers.PLAYFIELD
-	wall.collision_mask = 0
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(120, 260)
-	var collision := CollisionShape2D.new()
-	collision.shape = shape
-	wall.add_child(collision)
-	wall.position = Vector2(1050, 700)
-	_lab.ball.get_parent().add_child(wall)
+	var wall := _make_obstacle(Vector2(1050, 700), shape)
 	var start := Vector2(1060, 700)
 	var previous_radius := _lab.ball.radius
 	_lab.ball.radius = 6.0
@@ -184,6 +171,91 @@ func _test_position_recovery() -> void:
 	_lab.ball.radius = previous_radius
 	wall.free()
 	await _clear_enemies()
+
+
+func _test_recovery_contact_time() -> void:
+	var circle := CircleShape2D.new()
+	circle.radius = 30.0
+	var recovery := _make_obstacle(Vector2(1000, 700), circle)
+	var edge := SegmentShape2D.new()
+	edge.a = Vector2.UP * 100.0
+	edge.b = Vector2.DOWN * 100.0
+	var wall := _make_obstacle(Vector2(1100, 700), edge)
+	var ball := _lab.ball
+	var previous_radius := ball.radius
+	ball.radius = 6.0
+	var velocity := Vector2.RIGHT * 1200.0
+	var delta := 0.1
+	var requested := velocity * delta
+	var leading_start := Vector2(1035.95, 700)
+	var starts: Array[Vector2] = [leading_start, Vector2(999.0, 735.95)]
+	var corrected_start := Vector2.ZERO
+	await physics_frame
+	for index: int in starts.size():
+		var start := starts[index]
+		_lab.place_ball(start, velocity)
+		var raw := KinematicCollision2D.new()
+		var stopped := ball.test_move(ball.global_transform, requested, raw,
+			PinballMotion.CONTACT_MARGIN, true)
+		var travel := requested - raw.get_remainder()
+		var recovery_offset := raw.get_travel() - travel
+		_check(stopped and raw.get_collider() == wall and travel.x > 0.0
+			and (recovery_offset.x > 0.0 if index == 0 else recovery_offset.x < 0.0),
+			"Fixture recovers and travels to the wall with the specified recovery direction")
+		if index == 0:
+			corrected_start = start + recovery_offset
+		var wall_times: Array[float] = []
+		var first_segment: Array[float] = []
+		var motion := PinballMotion.new(ball)
+		motion.gravity = 0.0
+		motion.boundary = _lab.boundary
+		motion.flippers = _lab.flippers
+		motion.trajectory_changed = func(_flip: bool, time: float, _duration: float) -> void:
+			wall_times.append(time)
+		motion.segment_traveled = func(from: Vector2, to: Vector2, _start: float, end: float) -> void:
+			if from != to and first_segment.is_empty():
+				first_segment.assign([from.x, from.y, end])
+		motion.advance(delta)
+		var wall_time := travel.x / velocity.x
+		_check(not wall_times.is_empty() and absf(wall_times[0] - wall_time) < 0.0000002,
+			"Native response uses only time spent traveling toward the wall")
+		_check(not first_segment.is_empty()
+			and Vector2(first_segment[0], first_segment[1]).distance_to(start + recovery_offset) < 0.001
+			and absf(first_segment[2] - wall_time) < 0.0000002,
+			"The reported attack segment starts after recovery and ends at the same wall time")
+
+	var enemy := _enemy(Vector2(1050, 700))
+	enemy.radius = 6.0
+	var hit_x := enemy.global_position.x - (enemy.radius + ball.radius)
+	var hit_time := (hit_x - corrected_start.x) / velocity.x
+	var previous_damage := ball.damage
+	ball.damage = 1.0
+	var impulses: Array[Vector2] = []
+	enemy.damaged.connect(func(_damage: float, _point: Vector2, impulse: Vector2) -> void:
+		impulses.append(impulse))
+	for offset: float in [-0.00002, 0.00002]:
+		_lab.place_ball(leading_start, velocity)
+		ball._on_trajectory_changed(true, 0.0, hit_time + offset)
+		ball.advance(delta, [], _lab.enemies)
+	_check(impulses.size() == 2 and impulses[0] == Vector2.ZERO and impulses[1].x > 0.0,
+		"Contact just before expiry knocks back and contact just after expiry staggers")
+	ball.damage = previous_damage
+	ball.radius = previous_radius
+	recovery.free()
+	wall.free()
+	await _clear_enemies()
+
+
+func _make_obstacle(point: Vector2, shape: Shape2D) -> StaticBody2D:
+	var obstacle := StaticBody2D.new()
+	obstacle.collision_layer = (1 << 0)
+	obstacle.collision_mask = 0
+	obstacle.position = point
+	var collision := CollisionShape2D.new()
+	collision.shape = shape
+	obstacle.add_child(collision)
+	_lab.ball.get_parent().add_child(obstacle)
+	return obstacle
 
 
 func _test_missiles() -> void:

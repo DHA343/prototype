@@ -48,6 +48,7 @@ func _run() -> void:
 	_test_swept_tip()
 	await _test_solid_flippers()
 	await _test_authoring()
+	await _test_boundary_surfaces()
 	await _test_sockets()
 	await _test_bottom_anchor()
 	await _test_setting_independence()
@@ -173,7 +174,8 @@ func _test_authoring() -> void:
 	_check(left.tip_socket == boundary.get_node("LeftTip"), "Saved tip socket reference is restored")
 	for name: String in _setting_names():
 		_check(boundary.get(name) == _boundary.get(name), name + " survives saving")
-	_check(boundary.get_child_count(true) == 4, "Only authored sockets are serialized under Boundary")
+	_check(boundary.get_child_count(true) == 6 and boundary.has_node("Walls/CollisionShape2D")
+		and boundary.has_node("Lower/CollisionShape2D"), "Boundary serializes sockets and both surfaces")
 	var computed_count := 0
 	for property: Dictionary in boundary.get_property_list():
 		if property.name in PinballBoundary.COMPUTED_PROPERTIES:
@@ -186,6 +188,38 @@ func _test_authoring() -> void:
 	restored.free()
 	_fixture()
 	await _sync_layout()
+
+
+func _test_boundary_surfaces() -> void:
+	var scene := preload("res://pinball/playfield/boundary.tscn")
+	var other := scene.instantiate() as PinballBoundary
+	other.position = Vector2(-4000.0, 0.0)
+	_boundary.get_parent().add_child(other)
+	var overlay := _main.get_node("LowResolutionLayer/CollisionOverlay")
+	var paths: Array[NodePath] = ["Walls", "Lower"]
+	var original: Array[ConcavePolygonShape2D] = []
+	var copies: Array[ConcavePolygonShape2D] = []
+	var segments: Array[PackedVector2Array] = []
+	var copy_segments: Array[PackedVector2Array] = []
+	for path: NodePath in paths:
+		var body := _boundary.get_node(path) as StaticBody2D
+		var shape := body.get_node("CollisionShape2D") as CollisionShape2D
+		var copy := other.get_node(path).get_node("CollisionShape2D") as CollisionShape2D
+		_check(body.collision_layer == 1 << 0 and body.collision_mask == 0,
+			"Authored Boundary surfaces are passive playfield bodies")
+		_check(overlay._collisions.has(shape), "Overlay includes each authored Boundary surface")
+		original.append(shape.shape as ConcavePolygonShape2D)
+		copies.append(copy.shape as ConcavePolygonShape2D)
+		segments.append(original.back().segments)
+		copy_segments.append(copies.back().segments)
+		_check(original.back() != copies.back(), "Each Boundary instance has independent shapes")
+	other.width += 120.0
+	other.opening_width += 60.0
+	await _sync_layout()
+	for index: int in paths.size():
+		_check(copies[index].segments != copy_segments[index], "Edits rebuild each Boundary surface")
+		_check(original[index].segments == segments[index], "Edits leave the other instance's shape intact")
+	other.free()
 
 
 func _test_sockets() -> void:
@@ -397,7 +431,7 @@ func _lower_hit(x: float) -> Dictionary:
 	var query := PhysicsRayQueryParameters2D.create(
 		_boundary.to_global(Vector2(x, _boundary.opening_center.y - 360.0)),
 		_boundary.to_global(Vector2(x, _boundary.opening_center.y + 120.0)),
-		CollisionLayers.PLAYFIELD)
+		(1 << 0))
 	return _ball.get_world_2d().direct_space_state.intersect_ray(query)
 
 
@@ -459,7 +493,7 @@ func _test_rounded_corners() -> void:
 		var direction := inward[index].normalized()
 		var point := _boundary.to_global(corners[index])
 		var query := PhysicsRayQueryParameters2D.create(
-			point + direction * 120.0, point - direction * 15.0, CollisionLayers.PLAYFIELD)
+			point + direction * 120.0, point - direction * 15.0, (1 << 0))
 		var hit := _ball.get_world_2d().direct_space_state.intersect_ray(query)
 		_check(not hit.is_empty(), "Rounded corner has collision")
 		if hit.is_empty():
@@ -802,7 +836,7 @@ func _test_space_hold() -> void:
 
 func _ray(start: Vector2, end: Vector2) -> Dictionary:
 	return _ball.get_world_2d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters2D.create(start, end, CollisionLayers.PLAYFIELD))
+		PhysicsRayQueryParameters2D.create(start, end, (1 << 0)))
 
 
 func _test_bumper_missiles(bumper: PinballBumper) -> void:

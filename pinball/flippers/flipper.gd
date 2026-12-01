@@ -78,6 +78,10 @@ func set_widths(root: float, tip: float) -> void:
 		_fit()
 
 
+func is_collision_enabled() -> bool:
+	return not _collision.disabled
+
+
 func configure(start: Vector2, end: Vector2, hand: int) -> void:
 	length = start.distance_to(end)
 	side = hand
@@ -314,8 +318,8 @@ func _fit() -> void:
 	if valid:
 		valid = pivot_socket.available and tip_socket.available \
 			and not pivot_socket.global_position.is_equal_approx(tip_socket.global_position)
-	visible = valid
-	collision_layer = CollisionLayers.PLAYFIELD if valid else 0
+	# 同じ遅延処理で切り替え、表示と衝突形状の有効状態を揃える。
+	_apply_collision_state.call_deferred(valid)
 	if not valid:
 		return
 	# 両方の壁ソケットを、フリッパーの親ノードの座標系で表す。
@@ -326,6 +330,11 @@ func _fit() -> void:
 		parent.to_local(tip_socket.global_position),
 		side
 	)
+
+
+func _apply_collision_state(enabled: bool) -> void:
+	_collision.disabled = not enabled
+	visible = enabled
 
 
 class Swing:

@@ -18,6 +18,7 @@ var trajectory_changed: Callable
 var elapsed_in_step: float = 0.0
 ## 過去の実験用フィクスチャーは、独自のめり込み解消処理を指定できる。
 var separate_new_contacts: bool = true
+var _native_collision := KinematicCollision2D.new()
 var _guard_exceptions: Array[PinballFlipper] = []
 
 
@@ -71,70 +72,53 @@ func advance_motion(delta: float, swings: Array[PinballFlipper.Swing]) -> void:
 	var update_start := body.global_position
 	var segment_end := update_start
 	for _index in MAX_CONTACTS:
-		var segment_start := body.global_position
 		var motion := body.velocity * remaining
-		var collision := body.move_and_collide(motion, swept, CONTACT_MARGIN, true)
-		var fraction := 1.0
-		if collision != null:
-			fraction = 0.0
-			if motion.length_squared() > 0.000001:
-				fraction = clampf(collision.get_travel().dot(motion) / motion.length_squared(), 0, 1)
-		var collision_time := remaining * fraction
-		var hit := {}
+		# move_and_collide() は残りの移動量にも位置回復の投影を含める場合がある。
+		var collided := body.test_move(
+			body.global_transform, motion, _native_collision, CONTACT_MARGIN, true)
+		var travel := motion - _native_collision.get_remainder()
+		var recovery := _native_collision.get_travel() - travel
 		var elapsed := delta - remaining
+		if recovery != Vector2.ZERO:
+			if segment_traveled.is_valid():
+				var before := body.global_position
+				segment_traveled.call(before, before, elapsed, elapsed)
+			body.global_position += recovery
+			body.force_update_transform()
+
+		var collision_time := remaining
+		if collided:
+			collision_time = 0.0 if motion == Vector2.ZERO else remaining * clampf(
+				travel.dot(motion) / motion.length_squared(), 0.0, 1.0)
+		var hit := {}
 		if swept and not flippers.is_target_disabled(body.get_instance_id()):
 			hit = flippers.first_contact(swings, body.global_position, body.velocity,
 				radius, elapsed, collision_time)
-		var flipper_first: bool = not hit.is_empty() and (collision == null or hit.time < collision_time)
+		var flipper_first: bool = not hit.is_empty() and (not collided or hit.time < collision_time)
 		var travel_time: float = hit.time if flipper_first else collision_time
 		elapsed_in_step = elapsed + travel_time
+		var segment_start := body.global_position
+		segment_end = segment_start + (body.velocity * travel_time if flipper_first else travel)
 		if segment_traveled.is_valid():
-			segment_end = _report_segment(segment_start, motion, remaining, elapsed,
-				hit.time if flipper_first else -1.0, collision, swept)
+			segment_traveled.call(segment_start, segment_end, elapsed, elapsed_in_step)
 		if flipper_first:
 			if separate_new_contacts and _is_new_contact(hit, update_start, elapsed):
 				hit.normal_separation = true
 			apply_swept_contact(hit)
-			remaining -= hit.time
 		else:
-			if swept:
-				body.global_position += motion if collision == null else collision.get_travel()
+			if segment_end != segment_start:
+				body.global_position = segment_end
 				body.force_update_transform()
-			if collision == null:
+			if not collided:
 				break
-			remaining -= collision_time
-			resolve_contact(collision)
+			resolve_contact(_native_collision)
+		remaining -= travel_time
 		body.velocity = body.velocity.limit_length(max_speed)
 		if remaining < 0.000001:
 			break
 	if segment_traveled.is_valid() and not (segment_end - body.global_position).is_zero_approx():
 		var point := body.global_position
 		segment_traveled.call(point, point, elapsed_in_step, elapsed_in_step)
-
-
-func _report_segment(
-	start: Vector2, motion: Vector2, remaining: float, elapsed: float,
-	flipper_time: float, collision: KinematicCollision2D, swept: bool,
-) -> Vector2:
-	if flipper_time >= 0.0:
-		var strike_center := start + body.velocity * flipper_time
-		segment_traveled.call(start, strike_center, elapsed, elapsed + flipper_time)
-		return strike_center
-
-	var travel := motion
-	var end := start + motion if swept else body.global_position
-	var duration := remaining
-	if collision != null:
-		# travel には押し出しも含まれる。remainder から前進した距離だけを求める。
-		travel -= collision.get_remainder()
-		end = start + collision.get_travel() if swept else body.global_position
-		duration = 0.0 if motion == Vector2.ZERO else remaining * clampf(
-			travel.dot(motion) / motion.length_squared(), 0.0, 1.0)
-	var from := end - travel
-	if not (from - start).is_zero_approx():
-		segment_traveled.call(start, start, elapsed, elapsed)
-	segment_traveled.call(from, end, elapsed, minf(elapsed + duration, elapsed_in_step))
-	return end
 
 
 func apply_swept_contact(hit: Dictionary) -> void:

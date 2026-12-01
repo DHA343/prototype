@@ -52,7 +52,7 @@ func _ready() -> void:
 func advance(delta: float, left_pressed: bool, right_pressed: bool) -> void:
 	var inputs: Array[bool] = [left_pressed, right_pressed]
 	for side: int in 2:
-		if items[side].visible:
+		if items[side].is_collision_enabled():
 			items[side].advance(delta, inputs[side], swing_angle, raise_speed, return_speed)
 
 
@@ -60,7 +60,7 @@ func plan_motion(left_pressed: bool, right_pressed: bool) -> Array[PinballFlippe
 	var swings: Array[PinballFlipper.Swing] = []
 	var pressed: Array[bool] = [left_pressed, right_pressed]
 	for flipper: PinballFlipper in items:
-		if not flipper.visible:
+		if not flipper.is_collision_enabled():
 			continue
 		var held := pressed[flipper.side]
 		var swing := flipper.plan_motion(held, swing_angle, raise_speed if held else return_speed)
@@ -78,7 +78,7 @@ func contact_swings(
 	var exceptions := body.get_collision_exceptions()
 	for swing: PinballFlipper.Swing in swings:
 		var item := swing.flipper
-		if (item.visible and (body.collision_mask & item.collision_layer) != 0
+		if (item.is_collision_enabled() and (body.collision_mask & item.collision_layer) != 0
 			and item not in exceptions and body not in item.get_collision_exceptions()):
 			contacts.append(swing)
 	return contacts
@@ -134,7 +134,7 @@ func motion_step_limit(ball_radius: float, left_pressed: bool, right_pressed: bo
 	var limit := INF
 	var inputs: Array[bool] = [left_pressed, right_pressed]
 	for side: int in 2:
-		if not items[side].visible:
+		if not items[side].is_collision_enabled():
 			continue
 		var speed := raise_speed if inputs[side] else return_speed
 		limit = minf(limit, items[side].step_limit(ball_radius, inputs[side], swing_angle, speed))

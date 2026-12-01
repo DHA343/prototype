@@ -28,10 +28,12 @@ func _run() -> void:
 	_test_recorded_contacts()
 	_test_interval_start()
 	await _test_native_then_sweep()
+	await _test_recovery_then_sweep()
 	await _test_shared_motion()
 	_test_prediction()
 	await _test_prediction_blockers()
 	_test_contact_selection()
+	await _test_flipper_activation()
 
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
@@ -258,8 +260,8 @@ func _test_shared_motion() -> void:
 		"Guarded upward targets pass through a plate without recovery")
 	_check(first.body.get_collision_exceptions().is_empty()
 		and other.body.get_collision_exceptions().is_empty(), "Guard keeps exceptions local to the update")
-	_check(_flippers.items[0].collision_layer == CollisionLayers.PLAYFIELD
-		and _flippers.items[1].collision_layer == CollisionLayers.PLAYFIELD,
+	_check(_flippers.items[0].collision_layer == (1 << 0)
+		and _flippers.items[1].collision_layer == (1 << 0),
 		"Per-target guard preserves both collision layers")
 
 	first.gravity = 1500.0
@@ -306,6 +308,48 @@ func _test_native_then_sweep() -> void:
 			"A sweep after a wall reflection still recognizes a new geometric contact")
 	motion.body.free()
 	wall.free()
+
+
+func _test_recovery_then_sweep() -> void:
+	_main.reset_ball()
+	var motion := _make_mover(24.0)
+	_exclude_board(motion.body)
+	var table := _flippers.items[0] as TableFlipper
+	var points := table.world_polygon_at(table.global_transform)
+	var start := points[0].lerp(points[1], 0.65) + Vector2.UP * 24.5
+	var velocity := Vector2.DOWN * 300.0
+	_place_mover(motion, 24.0, start, velocity)
+	var obstacle := StaticBody2D.new()
+	obstacle.collision_layer = (1 << 0)
+	obstacle.collision_mask = 0
+	var circle := CircleShape2D.new()
+	circle.radius = 6.0
+	var collision := CollisionShape2D.new()
+	collision.shape = circle
+	obstacle.add_child(collision)
+	obstacle.position = start + Vector2.UP * 29.95
+	motion.body.get_parent().add_child(obstacle)
+	await physics_frame
+	var swings := _flippers.plan_motion(true, false)
+	_flippers.advance(STEP, true, false)
+	var cast := KinematicCollision2D.new()
+	motion.body.add_collision_exception_with(table)
+	var requested := velocity * STEP
+	var stopped := motion.body.test_move(motion.body.global_transform, requested, cast,
+		PinballMotion.CONTACT_MARGIN, true)
+	motion.body.remove_collision_exception_with(table)
+	var offset := cast.get_travel() - (requested - cast.get_remainder())
+	_check(not stopped and offset.y > 0.01, "Fixture recovers without blocking forward motion")
+	var expected := swings[0].sweep(start + offset, velocity, motion.radius,
+		0.0, STEP, _flippers.power_equalization)
+	motion.advance(STEP, swings)
+	var hit := _first(motion)
+	_check(not hit.is_empty() and not expected.is_empty()
+		and absf(hit.time - expected.time) < 0.000001
+		and (hit.point as Vector2).distance_to(expected.point) < 0.001,
+		"The rotating flipper sweeps from the recovered position at the original time")
+	motion.body.free()
+	obstacle.free()
 
 
 func _test_prediction() -> void:
@@ -376,7 +420,7 @@ func _test_prediction_blockers() -> void:
 	_check(_main.predict_shot() != Vector2.ZERO, "Blocker fixture has a shot on an open path")
 	ball.collision_mask = 0
 	_check(_main.predict_shot() == Vector2.ZERO, "A masked flipper cannot be predicted")
-	ball.collision_mask = CollisionLayers.PLAYFIELD
+	ball.collision_mask = (1 << 0)
 	table.add_collision_exception_with(ball)
 	_check(_main.predict_shot() == Vector2.ZERO, "A reverse collision exception hides the guide")
 	table.remove_collision_exception_with(ball)
@@ -409,27 +453,51 @@ func _test_contact_selection() -> void:
 	var table := _flippers.items[0]
 	var start := Vector2(922.766846, 1046.035522)
 	var velocity := Vector2(-230.652542, 191.831711)
-	for mode: int in 3:
+	for mode: int in 2:
 		_main.reset_ball()
 		_place_mover(motion, 6.0, start, velocity)
 		match mode:
 			0:
 				motion.body.collision_mask = 0
 			1:
-				motion.body.collision_mask = CollisionLayers.PLAYFIELD
-				table.collision_layer = 0
-			2:
+				motion.body.collision_mask = (1 << 0)
 				motion.body.add_collision_exception_with(table)
 		_advance_mover(motion, 1.0 / 30.0, true, false)
 		_check(motion.native_hits.is_empty() and motion.swept_hits.is_empty(),
-			"Mask, disabled layer and existing exception each prevent both contacts")
-		table.collision_layer = CollisionLayers.PLAYFIELD
+			"Mask and existing exception each prevent both contacts")
 	motion.body.free()
+
+
+func _test_flipper_activation() -> void:
+	_main.reset_ball()
+	var ball := _main.ball
+	var table := _flippers.items[0] as TableFlipper
+	var shape := table.get_node("CollisionShape2D") as CollisionShape2D
+	var points := table.world_polygon_at(table.global_transform)
+	var normal := (points[1] - points[0]).orthogonal().normalized()
+	var start := points[0].lerp(points[1], 0.55) + normal * (ball.radius + 1.0)
+	var swings := _flippers.plan_motion(true, false)
+	var contact := KinematicCollision2D.new()
+	for enabled: bool in [true, false, true]:
+		table.pivot_socket.available = enabled
+		await physics_frame
+		_main.place_ball(start, -normal * 300.0)
+		var stopped := ball.test_move(ball.global_transform, -normal * 3.0, contact)
+		_check(table.is_collision_enabled() == enabled and shape.disabled != enabled
+			and table.visible == enabled, "Socket validity controls shape and visibility together")
+		_check(table.collision_layer == 1 << 0 and table.collision_mask == 0,
+			"Enabling or disabling a flipper preserves its authored layer and mask")
+		_check((stopped and contact.get_collider() == table) == enabled,
+			"Native motion respects the shape's active state")
+		_check((not _flippers.contact_swings(ball, swings).is_empty()) == enabled,
+			"An already planned sweep respects the shape's active state")
+		_check((_main.predict_shot() != Vector2.ZERO) == enabled,
+			"Shot prediction respects the same active state")
 
 
 func _make_wall(point: Vector2, normal: Vector2) -> StaticBody2D:
 	var wall := StaticBody2D.new()
-	wall.collision_layer = CollisionLayers.PLAYFIELD
+	wall.collision_layer = (1 << 0)
 	wall.collision_mask = 0
 	var shape := CollisionShape2D.new()
 	var segment := SegmentShape2D.new()
@@ -445,7 +513,7 @@ func _make_wall(point: Vector2, normal: Vector2) -> StaticBody2D:
 func _make_mover(radius: float) -> MotionProbe:
 	var body := CharacterBody2D.new()
 	body.collision_layer = 0
-	body.collision_mask = CollisionLayers.PLAYFIELD
+	body.collision_mask = (1 << 0)
 	var collision := CollisionShape2D.new()
 	collision.shape = CircleShape2D.new()
 	body.add_child(collision)
