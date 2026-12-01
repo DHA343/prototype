@@ -27,7 +27,7 @@
 [ext_resource type="Script" uid="uid://b2vmsfy0r20hs" path="res://debug/collision_overlay.gd" id="25_collision_overlay"]
 [ext_resource type="PackedScene" path="res://debug/key_guide.tscn" id="26_key_guide"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_n53tw"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_d00gp"]
 radius = 24.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
@@ -35,7 +35,7 @@ shader = ExtResource("24_trail_shader")
 shader_parameter/edge_color_end = 0.75
 
 [sub_resource type="Gradient" id="Gradient_trail"]
-colors = PackedColorArray(0.38431373, 0.92941177, 0.8627451, 1, 0.43137255, 0.65882355, 1, 1)
+colors = PackedColorArray(0.38431373, 0.92941177, 0.8627451, 1, 0.43137255, 0.65882355, 1, 0)
 
 [sub_resource type="GradientTexture1D" id="GradientTexture1D_trail"]
 gradient = SubResource("Gradient_trail")
@@ -95,7 +95,7 @@ aura_color = Color(0.38431373, 0.92941177, 0.8627451, 1)
 metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Ball" unique_id=1980512776]
-shape = SubResource("CircleShape2D_n53tw")
+shape = SubResource("CircleShape2D_d00gp")
 
 [node name="Outline" type="Node2D" parent="Playfield/Ball" unique_id=2113491907]
 script = ExtResource("23_outline")
@@ -175,6 +175,6 @@ script = ExtResource("5_audio")
 
 [node name="PostProcessing" parent="." unique_id=83329764 instance=ExtResource("6_post")]
 
-[node name="DebugKeys" parent="." instance=ExtResource("26_key_guide")]
+[node name="DebugKeys" parent="." unique_id=1691462895 instance=ExtResource("26_key_guide")]
 
 [connection signal="bumper_hit" from="." to="Playfield/MissileLauncher" method="fire_from"]
