@@ -279,7 +279,7 @@ func _test_piercing() -> void:
 	_lab.advance(0.3)
 	_check(_lab.ball.velocity.is_equal_approx(Vector2.RIGHT * 900.0), "Piercing preserves ball velocity")
 	for enemy: Enemy in [first, second]:
-		_check(is_equal_approx(enemy.current_health, 48.5), "Piercing hits each enemy once")
+		_check(is_equal_approx(enemy.current_health, 78.5), "Piercing hits each enemy once")
 		_check(is_equal_approx(enemy._stagger_remaining, enemy.stagger_duration),
 			"An ordinary piercing hit applies stagger")
 	await _clear()

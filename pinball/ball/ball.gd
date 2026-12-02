@@ -3,6 +3,7 @@ class_name PinballBall
 extends CharacterBody2D
 
 signal bounced(point: Vector2, normal: Vector2)
+signal enemy_hit(impact_speed: float)
 signal sound_requested(request: SoundRequest)
 signal traveled(start: Vector2, end: Vector2, start_time: float, end_time: float)
 signal repositioned
@@ -26,7 +27,7 @@ const SWEEP_SEPARATION: float = Motion.SEPARATION_MARGIN
 @export_range(300.0, 3600.0, 30.0, "suffix:px/s") var max_speed: float = 1950.0
 
 @export_group("Enemy Hit")
-@export_range(0.0, 100.0, 1.0) var damage: float = 10.0
+@export_range(0.0, 100.0, 1.0) var damage: float = 20.0
 ## 座標の3倍化で衝突速度も3倍になるため、速度あたりのダメージは1/3にする。
 @export_range(0.0, 0.033333, 0.000333) var damage_per_speed: float = 0.005 / 3.0
 @export_range(0.0, 3000.0, 30.0, "suffix:px/s") var knockback: float = 300.0
@@ -158,8 +159,10 @@ func _on_segment_traveled(
 		var impulse := direction * (knockback + impact_speed * knockback_per_speed)
 		var hit := HitData.new(self, damage + impact_speed * damage_per_speed,
 			contact.point, reaction, impulse)
-		if contact.hurtbox.receive_hit(hit) and hit_sound != null:
-			sound_requested.emit(SoundRequest.new(hit_sound, contact.point, self))
+		if contact.hurtbox.receive_hit(hit):
+			enemy_hit.emit(impact_speed)
+			if hit_sound != null:
+				sound_requested.emit(SoundRequest.new(hit_sound, contact.point, self))
 	if not (end - start).is_zero_approx():
 		traveled.emit(start, end, start_time, end_time)
 

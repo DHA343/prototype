@@ -27,6 +27,8 @@ func _run() -> void:
 	await _test_recovery_contact_time()
 	await _test_missiles()
 	await _test_missile_tracking()
+	await _test_center_bumper_shockwave()
+	await _test_hit_feedback()
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
 	print("Combat checks: %d; failures: %d" % [_checks, _failures.size()])
@@ -317,6 +319,76 @@ func _test_missile_tracking() -> void:
 		_check(archived.active and archived.max_hits == 0 and archived.get_target() == grown,
 			"Archived missile scenes load and still use their homing launch")
 		archived.free()
+	await _clear_enemies()
+
+
+func _test_center_bumper_shockwave() -> void:
+	var bumper := _lab.get_node("LowResolutionLayer/Bumper3") as PinballBumper
+	var wave_parent := _lab.get_node("LowResolutionLayer/Shockwaves")
+	var center := bumper.global_position
+	var target := _enemy(center + Vector2.DOWN * 140.0)
+	var out_of_range := _enemy(center + Vector2.DOWN * 270.0)
+	bumper.hit(center, _lab.ball)
+	_lab.launcher.advance(0.0, [])
+	_check(wave_parent.get_child_count() == 1 and _lab.launcher.get_child_count() == 0,
+		"The center bumper starts a shockwave without launching missiles")
+	var wave := wave_parent.get_child(0) as Shockwave
+	_check(wave.global_position.is_equal_approx(center), "The shockwave starts at the bumper center")
+	var hurtboxes := Enemy.hurtboxes(_lab.enemies)
+	wave.advance(0.025, hurtboxes)
+	_check(target.current_health == 100.0, "The wave has not reached the target yet")
+	wave.advance(0.1, hurtboxes)
+	_check(target.current_health == 85.0 and target.knockback_velocity().y > 0.0,
+		"The expanding wave damages and pushes the target outward")
+	wave.advance(0.1, hurtboxes)
+	_check(target.current_health == 85.0 and out_of_range.current_health == 100.0,
+		"The wave hits each target once and stops at its configured radius")
+	await _clear_enemies()
+
+
+func _test_hit_feedback() -> void:
+	var step := 1.0 / 120.0
+	var enemy := _enemy(Vector2(780.0, 700.0))
+	enemy.current_health = 12.4
+	var numbers := _lab.get_node("DamageNumbers/Spawner")
+	var previous_count := numbers.get_child_count()
+	_lab.place_ball(Vector2(729.0, 700.0), Vector2.RIGHT * 2400.0)
+	_lab._physics_process(step)
+	_check(not enemy.active and numbers.get_child_count() == previous_count + 1,
+		"A lethal ball hit creates a damage number")
+	if numbers.get_child_count() > previous_count:
+		var number := numbers.get_child(-1) as DamageNumber
+		var label := number.get_node("Label") as Label
+		_check(label.text == "24", "A killing blow displays the full damage as an integer")
+		_check(number.global_position.is_equal_approx(Vector2(750.0, 700.0)),
+			"A normal hit spawns its number at the hurtbox contact point")
+	var camera := _lab.get_node("Camera2D") as ImpactCamera
+	camera._process(0.01)
+	camera._process(0.01)
+	var shake := camera.offset.abs()
+	_check(shake.length_squared() > 0.0 and shake.x <= camera.shake_amplitude.x
+		and shake.y <= camera.shake_amplitude.y,
+		"A fast accepted ball hit shakes within the current playfield limits")
+	var field := _lab.get_node("LowResolutionLayer") as PixelationLayer
+	field._process(0.0)
+	var source := field.get_node("Source") as SubViewport
+	_check(source.canvas_transform.is_equal_approx(root.canvas_transform)
+		and not root.canvas_transform.origin.is_zero_approx(),
+		"The low-resolution field sees the same moving camera as the main world")
+	camera._process(camera.shake_duration)
+	camera._process(0.01)
+	_check(camera.offset.is_zero_approx() and root.canvas_transform.origin.is_zero_approx(),
+		"The fixed camera returns to its original position after the shake")
+	var ball_position := _lab.ball.global_position
+	var left_flipper := _lab.flippers.items[0]
+	var flipper_tip := left_flipper.tip_position()
+	Input.action_press(&"pinball_left")
+	_lab._physics_process(step)
+	Input.action_release(&"pinball_left")
+	_check(not _lab.ball.global_position.is_equal_approx(ball_position),
+		"The ball continues moving on the first step after an enemy hit")
+	_check(not left_flipper.tip_position().is_equal_approx(flipper_tip),
+		"Flipper input is processed on the first step after an enemy hit")
 	await _clear_enemies()
 
 

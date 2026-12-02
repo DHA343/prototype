@@ -14,6 +14,7 @@ signal hit_occurred(point: Vector2, source: CharacterBody2D)
 		color = value
 		queue_redraw()
 @export var hit_sound: SoundCue
+@export var shockwave_scene: PackedScene
 
 @export_group("Hit Animation")
 @export_range(1.0, 1.5, 0.01) var hit_scale: float = 1.2

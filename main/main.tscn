@@ -27,8 +27,12 @@
 [ext_resource type="Script" uid="uid://b2vmsfy0r20hs" path="res://debug/collision_overlay.gd" id="25_collision_overlay"]
 [ext_resource type="PackedScene" path="res://debug/key_guide.tscn" id="26_key_guide"]
 [ext_resource type="PackedScene" path="res://pinball/playfield/background/background.tscn" id="27_background"]
+[ext_resource type="Script" uid="uid://bg6xcak13rp8j" path="res://presentation/camera/impact_camera.gd" id="28_camera"]
+[ext_resource type="Script" uid="uid://cnksh2shqqm2j" path="res://presentation/damage_number/damage_number_spawner.gd" id="29_numbers"]
+[ext_resource type="PackedScene" path="res://presentation/damage_number/damage_number.tscn" id="30_number"]
+[ext_resource type="PackedScene" path="res://combat/shockwave.tscn" id="31_wave"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_d8vpj"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_o0l78"]
 radius = 24.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
@@ -45,7 +49,14 @@ gradient = SubResource("Gradient_trail")
 script = ExtResource("1_main")
 
 [node name="Background" parent="." unique_id=521017197 node_paths=PackedStringArray("boundary") instance=ExtResource("27_background")]
+follow_viewport_enabled = true
 boundary = NodePath("../LowResolutionLayer/Boundary")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=2147166883]
+process_priority = -10
+physics_interpolation_mode = 2
+anchor_mode = 0
+script = ExtResource("28_camera")
 
 [node name="LowResolutionLayer" type="CanvasLayer" parent="." unique_id=172764747 node_paths=PackedStringArray("post_processing")]
 script = ExtResource("7_layer")
@@ -73,12 +84,14 @@ tip_knockback_window = 0.38
 pass_until_descending = true
 
 [node name="LeftFlipper" parent="LowResolutionLayer/Flippers" unique_id=472308079 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
+visible = true
 position = Vector2(655.2057, 1019.6005)
 rotation = 0.18325953
 pivot_socket = NodePath("../../Boundary/LeftPivot")
 tip_socket = NodePath("../../Boundary/LeftTip")
 
 [node name="RightFlipper" parent="LowResolutionLayer/Flippers" unique_id=836034419 node_paths=PackedStringArray("pivot_socket", "tip_socket") instance=ExtResource("16_flipper")]
+visible = true
 position = Vector2(1264.7944, 1019.6005)
 rotation = 2.9583333
 pivot_socket = NodePath("../../Boundary/RightPivot")
@@ -92,13 +105,12 @@ script = ExtResource("3_ball")
 radius = 24.0
 gravity = 1500.0
 max_speed = 3600.0
-damage = 50.0
 hit_sound = ExtResource("8_sound")
 aura_color = Color(0.38431373, 0.92941177, 0.8627451, 1)
 metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="LowResolutionLayer/Ball" unique_id=1980512776]
-shape = SubResource("CircleShape2D_d8vpj")
+shape = SubResource("CircleShape2D_o0l78")
 
 [node name="Outline" type="Node2D" parent="LowResolutionLayer/Ball" unique_id=2113491907]
 script = ExtResource("23_outline")
@@ -130,6 +142,9 @@ position = Vector2(1215, 288)
 [node name="Bumper3" parent="LowResolutionLayer" unique_id=1335068592 instance=ExtResource("4_bumper")]
 position = Vector2(960, 474)
 radius = 60.0
+shockwave_scene = ExtResource("31_wave")
+
+[node name="Shockwaves" type="Node2D" parent="LowResolutionLayer" unique_id=904414299]
 
 [node name="MissileLauncher" parent="LowResolutionLayer" unique_id=2131053223 instance=ExtResource("17_launcher")]
 missile_scene = ExtResource("19_homing")
@@ -179,6 +194,12 @@ script = ExtResource("5_audio")
 
 [node name="PostProcessing" parent="." unique_id=83329764 instance=ExtResource("6_post")]
 
-[node name="DebugKeys" parent="." unique_id=1691462895 instance=ExtResource("26_key_guide")]
+[node name="DamageNumbers" type="CanvasLayer" parent="." unique_id=62790579]
+layer = 199
+follow_viewport_enabled = true
 
-[connection signal="bumper_hit" from="." to="LowResolutionLayer/MissileLauncher" method="fire_from"]
+[node name="Spawner" type="Node2D" parent="DamageNumbers" unique_id=1047220906]
+script = ExtResource("29_numbers")
+damage_number_scene = ExtResource("30_number")
+
+[node name="DebugKeys" parent="." unique_id=1691462895 instance=ExtResource("26_key_guide")]

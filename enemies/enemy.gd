@@ -3,6 +3,7 @@ class_name Enemy
 extends CharacterBody2D
 
 signal removed(enemy: Enemy, reason: ExitReason)
+## amount は攻撃側が算出したダメージ。
 signal damaged(amount: float, point: Vector2, knockback_velocity: Vector2)
 signal sound_requested(request: SoundRequest)
 
