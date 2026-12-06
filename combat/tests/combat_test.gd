@@ -29,6 +29,7 @@ func _run() -> void:
 	await _test_missile_tracking()
 	await _test_center_bumper_shockwave()
 	await _test_hit_feedback()
+	_test_damage_number_pool()
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
 	print("Combat checks: %d; failures: %d" % [_checks, _failures.size()])
@@ -329,9 +330,7 @@ func _test_center_bumper_shockwave() -> void:
 	var target := _enemy(center + Vector2.DOWN * 140.0)
 	var out_of_range := _enemy(center + Vector2.DOWN * 270.0)
 	bumper.hit(center, _lab.ball)
-	_lab.launcher.advance(0.0, [])
-	_check(wave_parent.get_child_count() == 1 and _lab.launcher.get_child_count() == 0,
-		"The center bumper starts a shockwave without launching missiles")
+	_check(wave_parent.get_child_count() == 1, "The center bumper starts one shockwave")
 	var wave := wave_parent.get_child(0) as Shockwave
 	_check(wave.global_position.is_equal_approx(center), "The shockwave starts at the bumper center")
 	var hurtboxes := Enemy.hurtboxes(_lab.enemies)
@@ -350,18 +349,22 @@ func _test_hit_feedback() -> void:
 	var step := 1.0 / 120.0
 	var enemy := _enemy(Vector2(780.0, 700.0))
 	enemy.current_health = 12.4
-	var numbers := _lab.get_node("DamageNumbers/Spawner")
-	var previous_count := numbers.get_child_count()
+	var numbers := _lab.get_node("DamageNumbers/Spawner") as DamageNumberSpawner
+	var previous := _visible_damage_numbers(numbers)
 	_lab.place_ball(Vector2(729.0, 700.0), Vector2.RIGHT * 2400.0)
 	_lab._physics_process(step)
-	_check(not enemy.active and numbers.get_child_count() == previous_count + 1,
-		"A lethal ball hit creates a damage number")
-	if numbers.get_child_count() > previous_count:
-		var number := numbers.get_child(-1) as DamageNumber
+	var added := _visible_damage_numbers(numbers).filter(
+		func(number: DamageNumber) -> bool: return not previous.has(number)
+	)
+	_check(not enemy.active and added.size() == 1, "A lethal ball hit shows a damage number")
+	if not added.is_empty():
+		var number: DamageNumber = added[0]
 		var label := number.get_node("Label") as Label
 		_check(label.text == "24", "A killing blow displays the full damage as an integer")
 		_check(number.global_position.is_equal_approx(Vector2(750.0, 700.0)),
 			"A normal hit spawns its number at the hurtbox contact point")
+		_check(not number.is_physics_interpolated_and_enabled(),
+			"Damage numbers animate in process time without physics interpolation")
 	var camera := _lab.get_node("Camera2D") as ImpactCamera
 	camera._process(0.01)
 	camera._process(0.01)
@@ -390,6 +393,53 @@ func _test_hit_feedback() -> void:
 	_check(not left_flipper.tip_position().is_equal_approx(flipper_tip),
 		"Flipper input is processed on the first step after an enemy hit")
 	await _clear_enemies()
+
+
+func _test_damage_number_pool() -> void:
+	var source := _lab.get_node("DamageNumbers/Spawner") as DamageNumberSpawner
+	var spawner := DamageNumberSpawner.new()
+	spawner.damage_number_scene = source.damage_number_scene
+	root.add_child(spawner)
+	var pool := spawner.get_children()
+	_check(pool.size() == 100 and _visible_damage_numbers(spawner).is_empty(),
+		"The damage number pool starts with 100 hidden slots")
+
+	for value: int in range(1, 101):
+		spawner.spawn(float(value), Vector2(value, 0), Vector2.ZERO)
+	var active := _visible_damage_numbers(spawner)
+	_check(active.size() == 100, "Every preallocated slot can display a hit")
+	if active.size() == 100:
+		active.sort_custom(
+			func(left: DamageNumber, right: DamageNumber) -> bool:
+				return left.global_position.x < right.global_position.x
+		)
+		var oldest: DamageNumber = active[0]
+		var second_oldest: DamageNumber = active[1]
+		var newest: DamageNumber = active[-1]
+		newest._process(1.0)
+		_check(not newest.visible and not newest.is_processing(),
+			"An expired display hides and stops processing")
+		spawner.spawn(101.0, Vector2(101, 0), Vector2.ZERO)
+		_check(newest.visible and newest.is_processing()
+			and newest.global_position == Vector2(101, 0),
+			"An expired display returns to the pool and is reused first")
+
+		spawner.spawn(102.0, Vector2(102, 0), Vector2.ZERO)
+		spawner.spawn(103.0, Vector2(103, 0), Vector2.ZERO)
+		_check(oldest.global_position == Vector2(102, 0)
+			and second_oldest.global_position == Vector2(103, 0),
+			"A full pool replaces displays in their launch order")
+		_check(spawner.get_children() == pool and _visible_damage_numbers(spawner).size() == 100,
+			"Overflow preserves the original 100 scene nodes")
+	spawner.free()
+
+
+func _visible_damage_numbers(spawner: DamageNumberSpawner) -> Array[DamageNumber]:
+	var active: Array[DamageNumber] = []
+	for number: DamageNumber in spawner.get_children():
+		if number.visible:
+			active.append(number)
+	return active
 
 
 func _enemy(point: Vector2, ready_to_hit: bool = true) -> Enemy:

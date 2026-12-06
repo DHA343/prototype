@@ -44,7 +44,8 @@ func _run() -> void:
 		var bumper := child as PinballBumper
 		_check(bumper.hit_occurred.is_connected(_main._on_bumper_hit.bind(bumper)),
 			"Renamed nested bumpers connect their hit notifications")
-	_test_bumper_missiles(obstacles.get_child(0) as PinballBumper)
+		_test_bumper_shockwave(bumper)
+	_main.reset_ball()
 	_test_swept_tip()
 	await _test_solid_flippers()
 	await _test_authoring()
@@ -839,30 +840,22 @@ func _ray(start: Vector2, end: Vector2) -> Dictionary:
 		PhysicsRayQueryParameters2D.create(start, end, (1 << 0)))
 
 
-func _test_bumper_missiles(bumper: PinballBumper) -> void:
-	var launcher := _main.launcher
-	_check(launcher.missile_scene == preload("res://missiles/homing_2.tscn"),
-		"The playfield launcher uses Homing 2")
+func _test_bumper_shockwave(bumper: PinballBumper) -> void:
+	var waves := _main.get_node("LowResolutionLayer/Shockwaves")
 	var point := bumper.global_position + Vector2(0.0, -bumper.radius)
 	var enemy := Enemy.new()
 	bumper.hit(point, enemy)
-	launcher.advance(0.0, _main.enemies)
-	_check(launcher.get_child_count() == 0, "An enemy bumper hit does not fire missiles")
+	_check(waves.get_child_count() == 0, "An enemy bumper hit does not start a shockwave")
 	enemy.free()
-	bumper.hit(point, _ball)
-	launcher.advance(0.0, _main.enemies)
-	var missiles := launcher.get_children()
-	_check(missiles.size() == 2, "A ball bumper hit fires two missiles in one step")
-	for child: Node in missiles:
-		var missile := child as Projectile
-		_check(missile != null and missile.global_position.is_equal_approx(bumper.global_position)
-			and is_equal_approx(missile.damage, 5.0) and missile.max_hits == 0
-			and missile._hit_count == 0,
-			"Each missile starts at the bumper center with 5 damage and unlimited penetrations")
-	launcher.free()
-	bumper.hit(point)
-	_main.advance(TEST_STEP)
-	_check(not is_instance_valid(_main.launcher), "The playfield advances without a launcher")
+	var approach := point + Vector2.UP * (_ball.radius + 10.0)
+	_main.place_ball(approach, Vector2.DOWN * 1200.0)
+	_main.advance(1.0 / 60.0)
+	_check(waves.get_child_count() == 1, "%s starts one shockwave on a ball hit" % bumper.name)
+	for child: Node in waves.get_children():
+		var wave := child as Shockwave
+		_check(wave != null and wave.global_position.is_equal_approx(bumper.global_position),
+			"The shockwave starts at the bumper center")
+		child.free()
 
 
 func _test_bumper_and_respawn() -> void:

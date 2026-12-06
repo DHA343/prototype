@@ -1,6 +1,8 @@
 class_name DamageNumber
 extends Node2D
 
+signal finished
+
 @export_group("Motion")
 @export_range(0.0, 1.0, 0.01) var distance_per_impulse: float = 0.18
 @export_range(0.0, 500.0, 10.0, "suffix:px") var max_distance: float = 250.0
@@ -32,7 +34,32 @@ var _random := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_random.randomize()
+	hide()
 	set_process(false)
+
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	if _elapsed >= _lifetime:
+		set_process(false)
+		hide()
+		finished.emit()
+		return
+
+	_height_speed -= gravity * delta
+	_height += _height_speed * delta
+	if _height < 0.0:
+		_height = 0.0
+		_height_speed = -_height_speed * restitution
+
+	var progress := clampf(_elapsed / _lifetime, 0.0, 1.0)
+	var horizontal := _direction * _distance * (1.0 - pow(1.0 - progress, 2.0))
+	global_position = _origin + horizontal + Vector2(0.0, -_height)
+
+	if fade_time > 0.0:
+		modulate.a = clampf((_lifetime - _elapsed) / fade_time, 0.0, 1.0)
+	else:
+		modulate.a = 1.0
 
 
 ## 攻撃値を整数で表示し、被弾直後のノックバック速度に応じて跳ねる。
@@ -60,29 +87,8 @@ func launch(damage: float, knockback_velocity: Vector2) -> void:
 	var varied_bounce_height := bounce_height * _variation(bounce_height_variation)
 	_height_speed = sqrt(2.0 * gravity * varied_bounce_height)
 	global_position = _origin
+	show()
 	set_process(true)
-
-
-func _process(delta: float) -> void:
-	_elapsed += delta
-	if _elapsed >= _lifetime:
-		queue_free()
-		return
-
-	_height_speed -= gravity * delta
-	_height += _height_speed * delta
-	if _height < 0.0:
-		_height = 0.0
-		_height_speed = -_height_speed * restitution
-
-	var progress := clampf(_elapsed / _lifetime, 0.0, 1.0)
-	var horizontal := _direction * _distance * (1.0 - pow(1.0 - progress, 2.0))
-	global_position = _origin + horizontal + Vector2(0.0, -_height)
-
-	if fade_time > 0.0:
-		modulate.a = clampf((_lifetime - _elapsed) / fade_time, 0.0, 1.0)
-	else:
-		modulate.a = 1.0
 
 
 func _variation(amount: float) -> float:

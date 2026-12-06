@@ -18,7 +18,6 @@ func _run() -> void:
 	seed(17)
 	_lab = MAIN.instantiate() as PinballLab
 	_lab.get_node("EnemySpawner").enabled = false
-	_lab.get_node("LowResolutionLayer/MissileLauncher").free()
 	var layout := Node2D.new()
 	layout.name = "Layout"
 	var obstacles := Node2D.new()
