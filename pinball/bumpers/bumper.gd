@@ -48,6 +48,8 @@ func hit(point: Vector2, source: CharacterBody2D = null) -> void:
 	) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	hit_occurred.emit(point, source)
+	if hit_sound != null:
+		Sound.request(SoundRequest.new(hit_sound, point, self))
 
 
 func _set_visual_scale(value: float) -> void:

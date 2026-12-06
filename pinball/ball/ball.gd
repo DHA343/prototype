@@ -3,8 +3,6 @@ class_name PinballBall
 extends CharacterBody2D
 
 signal bounced(point: Vector2, normal: Vector2)
-signal enemy_hit(impact_speed: float)
-signal sound_requested(request: SoundRequest)
 signal traveled(start: Vector2, end: Vector2, start_time: float, end_time: float)
 signal repositioned
 
@@ -32,6 +30,7 @@ const SWEEP_SEPARATION: float = Motion.SEPARATION_MARGIN
 @export_range(0.0, 0.033333, 0.000333) var damage_per_speed: float = 0.005 / 3.0
 @export_range(0.0, 3000.0, 30.0, "suffix:px/s") var knockback: float = 300.0
 @export_range(0.0, 2.0, 0.05) var knockback_per_speed: float = 0.2
+@export_range(0.0, 3600.0, 60.0, "suffix:px/s") var shake_start_speed: float = 1500.0
 @export var hit_sound: SoundCue
 
 @export_group("Appearance")
@@ -160,11 +159,18 @@ func _on_segment_traveled(
 		var hit := HitData.new(self, damage + impact_speed * damage_per_speed,
 			contact.point, reaction, impulse)
 		if contact.hurtbox.receive_hit(hit):
-			enemy_hit.emit(impact_speed)
+			_request_hit_shake(impact_speed)
 			if hit_sound != null:
-				sound_requested.emit(SoundRequest.new(hit_sound, contact.point, self))
+				Sound.request(SoundRequest.new(hit_sound, contact.point, self))
 	if not (end - start).is_zero_approx():
 		traveled.emit(start, end, start_time, end_time)
+
+
+func _request_hit_shake(impact_speed: float) -> void:
+	if impact_speed <= shake_start_speed or max_speed <= shake_start_speed:
+		return
+	var ratio := clampf(inverse_lerp(shake_start_speed, max_speed, impact_speed), 0.0, 1.0)
+	CameraShake.request(pow(ratio, 1.8))
 
 
 func _on_trajectory_changed(is_flip: bool, time_in_step: float, duration: float) -> void:

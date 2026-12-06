@@ -19,7 +19,6 @@ func _run() -> void:
 	root.add_child(_lab)
 	_lab.set_physics_process(false)
 	_lab.ball.gravity = 0.0
-	_lab.ball.sound_requested.disconnect(_lab.get_node("WorldSoundOutput").request)
 	await _test_hurtbox_and_spawn()
 	await _test_ball_contact()
 	await _test_ball_rebound()
@@ -30,6 +29,7 @@ func _run() -> void:
 	await _test_center_bumper_shockwave()
 	await _test_hit_feedback()
 	_test_damage_number_pool()
+	await _test_presentation_requests()
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
 	print("Combat checks: %d; failures: %d" % [_checks, _failures.size()])
@@ -85,8 +85,12 @@ func _test_ball_contact() -> void:
 	enemy.hurtbox.receiver = func(hit: HitData) -> bool:
 		attempts[0] += 1
 		return receiver.call(hit)
-	var cue := func(_request: SoundRequest) -> void: sounds[0] += 1
-	_lab.ball.sound_requested.connect(cue)
+	var sound := root.get_node("Sound")
+	var ball_id := _lab.ball.get_instance_id()
+	var count_sound := func(request: SoundRequest) -> void:
+		if request.source_id == ball_id:
+			sounds[0] += 1
+	sound.requested.connect(count_sound)
 	_lab.place_ball(point)
 	_lab.ball.advance(0.01, [], _lab.enemies)
 	_check(attempts[0] == 1 and enemy.current_health == 100.0 and sounds[0] == 0,
@@ -100,7 +104,7 @@ func _test_ball_contact() -> void:
 	_lab.ball.advance(0.12, [], _lab.enemies)
 	_check(attempts[0] == 2 and enemy.current_health < 100.0 and sounds[0] == 1,
 		"A separated contact can hit and request audio")
-	_lab.ball.sound_requested.disconnect(cue)
+	sound.requested.disconnect(count_sound)
 	enemy.current_health = 100.0
 	_lab.place_ball(point + Vector2.LEFT * 85.0)
 	_lab.place_ball(point + Vector2.RIGHT * 85.0)
@@ -329,7 +333,19 @@ func _test_center_bumper_shockwave() -> void:
 	var center := bumper.global_position
 	var target := _enemy(center + Vector2.DOWN * 140.0)
 	var out_of_range := _enemy(center + Vector2.DOWN * 270.0)
+	var sound := root.get_node("Sound")
+	var bumper_sounds: Array[SoundRequest] = []
+	var record_sound := func(request: SoundRequest) -> void: bumper_sounds.append(request)
+	sound.requested.connect(record_sound)
+	bumper.hit(center, target)
+	_check(wave_parent.get_child_count() == 0, "An enemy bumper hit does not start a shockwave")
 	bumper.hit(center, _lab.ball)
+	sound.requested.disconnect(record_sound)
+	var matches_hit := func(request: SoundRequest) -> bool:
+		return (request.source_id == bumper.get_instance_id() and request.cue == bumper.hit_sound
+			and request.world_position == center)
+	_check(bumper_sounds.size() == 2 and bumper_sounds.all(matches_hit),
+		"Enemy and ball bumper hits both request the configured sound at the contact point")
 	_check(wave_parent.get_child_count() == 1, "The center bumper starts one shockwave")
 	var wave := wave_parent.get_child(0) as Shockwave
 	_check(wave.global_position.is_equal_approx(center), "The shockwave starts at the bumper center")
@@ -393,6 +409,57 @@ func _test_hit_feedback() -> void:
 	_check(not left_flipper.tip_position().is_equal_approx(flipper_tip),
 		"Flipper input is processed on the first step after an enemy hit")
 	await _clear_enemies()
+
+
+func _test_presentation_requests() -> void:
+	var camera_shake := root.get_node("CameraShake")
+	var sound := root.get_node("Sound")
+	var cue := _lab.ball.hit_sound.duplicate() as SoundCue
+	cue.playback_mode = SoundCue.PlaybackMode.AGGREGATE_FRAME
+	var request := SoundRequest.new(cue, Vector2.ZERO, self)
+
+	current_scene = _lab
+	var reload_result := reload_current_scene()
+	_check(reload_result == OK, "The playfield can reload")
+	if reload_result != OK:
+		return
+	_check(camera_shake.requested.get_connections().is_empty()
+		and sound.requested.get_connections().is_empty(),
+		"The outgoing scene unsubscribes before the replacement scene enters")
+	camera_shake.request(1.0)
+	sound.request(request)
+	await scene_changed
+
+	_lab = current_scene as PinballLab
+	_lab.set_physics_process(false)
+	_check(camera_shake.requested.get_connections().size() == 1
+		and sound.requested.get_connections().size() == 1,
+		"The reloaded playfield has one receiver for each request")
+	var camera := _lab.get_node("Camera2D") as ImpactCamera
+	var output := _lab.get_node("WorldSoundOutput") as WorldSoundOutput
+	_check(camera._shakes.is_empty() and output.get_pending_aggregation_count() == 0,
+		"Requests made without receivers are discarded")
+
+	camera_shake.request(-1.0)
+	camera_shake.request(0.0)
+	camera_shake.request(NAN)
+	sound.request(null)
+	_check(camera._shakes.is_empty() and output.get_active_voice_count() == 0,
+		"Invalid shake strengths and null sound requests have no effect")
+	camera_shake.request(0.25)
+	camera_shake.request(2.0)
+	_check(camera._shakes.size() == 2 and camera._shakes[0].strength == 0.25
+		and camera._shakes[1].strength == 1.0, "Concurrent shakes use clamped strengths")
+	sound.request(request)
+	sound.request(request)
+	_check(output.get_pending_aggregation_count() == 1,
+		"Simultaneous sound requests for the same cue and source are aggregated")
+	await process_frame
+	output._process(0.0)
+	_check(output.get_pending_aggregation_count() == 0 and output.get_active_voice_count() == 1,
+		"An aggregated sound starts a single voice")
+	await create_timer(cue.stream.get_length()).timeout
+	_check(output.get_active_voice_count() == 0, "The finished voice returns to the pool")
 
 
 func _test_damage_number_pool() -> void:

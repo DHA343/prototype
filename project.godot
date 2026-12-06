@@ -21,6 +21,8 @@ buses/default_bus_layout="res://presentation/audio/default_bus_layout.tres"
 [autoload]
 
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
+CameraShake="*res://presentation/camera/camera_shake.gd"
+Sound="*res://presentation/audio/sound.gd"
 
 [display]
 

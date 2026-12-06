@@ -5,7 +5,6 @@ extends CharacterBody2D
 signal removed(enemy: Enemy, reason: ExitReason)
 ## amount は攻撃側が算出したダメージ。
 signal damaged(amount: float, point: Vector2, knockback_velocity: Vector2)
-signal sound_requested(request: SoundRequest)
 
 enum ExitReason { KILLED, ESCAPED }
 
@@ -151,7 +150,7 @@ func _receive_hit(hit: HitData) -> bool:
 	damaged.emit(hit.damage, hit.point, _knockback_initial if applies_knockback else Vector2.ZERO)
 	if current_health <= 0.0:
 		if death_cue != null:
-			sound_requested.emit(SoundRequest.new(death_cue, global_position, self))
+			Sound.request(SoundRequest.new(death_cue, global_position, self))
 		finish(ExitReason.KILLED)
 	if hit.reaction != HitData.Reaction.DAMAGE:
 		_stagger_remaining = stagger_duration if staggers else 0.0

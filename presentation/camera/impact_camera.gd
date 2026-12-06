@@ -1,13 +1,16 @@
 class_name ImpactCamera
 extends Camera2D
 
-@export_range(0.0, 3600.0, 60.0, "suffix:px/s") var shake_start_speed: float = 1500.0
 @export_range(0.01, 0.5, 0.01, "suffix:s") var shake_duration: float = 0.16
 @export var shake_amplitude: Vector2 = Vector2(9.0, 6.0)
 
 var _noise := FastNoiseLite.new()
 var _phase: float = 0.0
 var _shakes: Array[Shake] = []
+
+
+func _enter_tree() -> void:
+	CameraShake.requested.connect(_on_shake_requested)
 
 
 func _ready() -> void:
@@ -36,12 +39,13 @@ func _process(delta: float) -> void:
 	force_update_scroll()
 
 
-func shake_on_hit(impact_speed: float, max_ball_speed: float) -> void:
-	if impact_speed <= shake_start_speed or max_ball_speed <= shake_start_speed:
-		return
-	var ratio := clampf(inverse_lerp(shake_start_speed, max_ball_speed, impact_speed), 0.0, 1.0)
+func _exit_tree() -> void:
+	CameraShake.requested.disconnect(_on_shake_requested)
+
+
+func _on_shake_requested(strength: float) -> void:
 	var shake := Shake.new()
-	shake.strength = pow(ratio, 1.8)
+	shake.strength = strength
 	_shakes.append(shake)
 
 

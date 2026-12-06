@@ -15,8 +15,6 @@ var _respawn_remaining: float = 0.0
 @onready var spawner: EnemySpawner = $EnemySpawner
 @onready var routes: EnemyRoutes = $Routes
 @onready var crowd: CrowdManager = $CrowdManager
-@onready var _sound: WorldSoundOutput = $WorldSoundOutput
-@onready var _camera: ImpactCamera = $Camera2D
 @onready var _damage_numbers: DamageNumberSpawner = $DamageNumbers/Spawner
 @onready var _shockwaves: Node2D = $LowResolutionLayer/Shockwaves
 
@@ -24,8 +22,6 @@ var _respawn_remaining: float = 0.0
 func _ready() -> void:
 	ball.boundary = boundary
 	ball.flippers = flippers
-	ball.enemy_hit.connect(_on_ball_enemy_hit)
-	ball.sound_requested.connect(_sound.request)
 	_spawn_position = ball.global_position
 	var bumpers: Array[PinballBumper] = []
 	for child: Node in $LowResolutionLayer.find_children("*", "", true, false):
@@ -121,7 +117,6 @@ func _can_spawn_enemy(point: Vector2, radius: float) -> bool:
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemies.append(enemy)
 	enemy.removed.connect(_on_enemy_removed)
-	enemy.sound_requested.connect(_sound.request)
 	enemy.damaged.connect(_damage_numbers.spawn)
 	enemy.start(routes)
 
@@ -130,17 +125,11 @@ func _on_enemy_removed(enemy: Enemy, _reason: Enemy.ExitReason) -> void:
 	enemies.erase(enemy)
 
 
-func _on_ball_enemy_hit(impact_speed: float) -> void:
-	_camera.shake_on_hit(impact_speed, ball.max_speed)
-
-
-func _on_bumper_hit(point: Vector2, source: CharacterBody2D, bumper: PinballBumper) -> void:
+func _on_bumper_hit(_point: Vector2, source: CharacterBody2D, bumper: PinballBumper) -> void:
 	if source == ball or source == null:
 		bumper_hit.emit(bumper.global_position)
 		if bumper.shockwave_scene != null:
 			var wave := bumper.shockwave_scene.instantiate() as Shockwave
 			wave.position = _shockwaves.to_local(bumper.global_position)
 			_shockwaves.add_child(wave)
-	if bumper.hit_sound != null:
-		_sound.request(SoundRequest.new(bumper.hit_sound, point, bumper))
 

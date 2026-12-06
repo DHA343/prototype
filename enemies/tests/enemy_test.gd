@@ -246,13 +246,18 @@ func _test_combat() -> void:
 	_check(hits[0] == 1, "A continuous contact does not damage repeatedly")
 	var sound_count := [0]
 	enemy.death_cue = load("res://enemies/death.tres") as SoundCue
-	enemy.sound_requested.disconnect(_lab.get_node("WorldSoundOutput").request)
-	enemy.sound_requested.connect(func(_request: SoundRequest) -> void: sound_count[0] += 1)
+	var sound := root.get_node("Sound")
+	var enemy_id := enemy.get_instance_id()
+	var count_sound := func(request: SoundRequest) -> void:
+		if request.source_id == enemy_id:
+			sound_count[0] += 1
+	sound.requested.connect(count_sound)
 	enemy.hurtbox.receive_hit(HitData.new(_lab, 1000.0, enemy.global_position))
 	_check(not enemy.active and _lab.enemies.is_empty(), "Death removes the enemy once")
 	_check(sound_count[0] == 1, "Lethal hit requests the archived death sound")
 	enemy.finish(Enemy.ExitReason.ESCAPED)
 	_check(sound_count[0] == 1, "Repeated finish cannot repeat death events")
+	sound.requested.disconnect(count_sound)
 	await _clear()
 	var lethal := _add(Vector2(960.0, 720.0))
 	lethal.move_speed = 0.0

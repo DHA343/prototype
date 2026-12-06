@@ -22,6 +22,10 @@ var _cue_limit_drop_count: int = 0
 var _global_limit_drop_count: int = 0
 
 
+func _enter_tree() -> void:
+	Sound.requested.connect(request)
+
+
 func _ready() -> void:
 	max_voices = maxi(max_voices, 1)
 	initial_pool_size = clampi(initial_pool_size, 1, max_voices)
@@ -36,6 +40,10 @@ func _process(_delta: float) -> void:
 	for key: StringName in _suppressed_frames.keys():
 		if _suppressed_frames[key] < current_frame:
 			_suppressed_frames.erase(key)
+
+
+func _exit_tree() -> void:
+	Sound.requested.disconnect(request)
 
 
 ## true は再生を要求したか、リクエストを集約待ちに登録したことを示す。実際に音が鳴ったかどうかは示さない。
