@@ -112,10 +112,9 @@ func _move(delta: float) -> void:
 
 
 func _get_target_position() -> Vector2:
-	if _target.get_parent() == get_parent():
-		return _target.position
+	var center := _target.center_position
 	var space := get_parent() as Node2D
-	return space.to_local(_target.global_position) if space != null else _target.global_position
+	return space.to_local(center) if space != null else center
 
 
 func _find_target(search_range: float) -> Enemy:
@@ -124,7 +123,7 @@ func _find_target(search_range: float) -> Enemy:
 	for enemy: Enemy in _candidates:
 		if not enemy.can_be_tracked() or not _can_rehit(enemy):
 			continue
-		var distance := global_position.distance_squared_to(enemy.global_position)
+		var distance := global_position.distance_squared_to(enemy.center_position)
 		if distance < minimum:
 			minimum = distance
 			closest = enemy

@@ -9,22 +9,22 @@ var enemies: Array[Enemy] = []
 var _spawn_position: Vector2
 var _respawn_remaining: float = 0.0
 
-@onready var ball: PinballBall = $LowResolutionLayer/Ball
-@onready var flippers: PinballFlippers = $LowResolutionLayer/Flippers
-@onready var boundary: PinballBoundary = $LowResolutionLayer/Boundary
+@onready var ball: PinballBall = $Playfield/Actors/Ball
+@onready var flippers: PinballFlippers = $Playfield/Flippers
+@onready var boundary: PinballBoundary = $Playfield/Boundary
 @onready var spawner: EnemySpawner = $EnemySpawner
 @onready var routes: EnemyRoutes = $Routes
 @onready var crowd: CrowdManager = $CrowdManager
 @onready var _damage_numbers: DamageNumberSpawner = $DamageNumbers/Spawner
-@onready var _shockwaves: Node2D = $LowResolutionLayer/Shockwaves
+@onready var _shockwaves: Node2D = $Playfield/Shockwaves
 
 
 func _ready() -> void:
 	ball.boundary = boundary
 	ball.flippers = flippers
-	_spawn_position = ball.global_position
+	_spawn_position = ball.center_position
 	var bumpers: Array[PinballBumper] = []
-	for child: Node in $LowResolutionLayer.find_children("*", "", true, false):
+	for child: Node in $Playfield.find_children("*", "", true, false):
 		var bumper := child as PinballBumper
 		if bumper != null:
 			bumpers.append(bumper)
@@ -51,7 +51,7 @@ func advance(delta: float) -> void:
 	_advance_enemies(delta, swings)
 	if ball.active:
 		ball.advance(delta, swings, enemies)
-		if boundary.to_local(ball.global_position).y > boundary.bottom + 120.0:
+		if boundary.to_local(ball.center_position).y > boundary.bottom + 120.0:
 			ball.drain()
 			_respawn_remaining = respawn_delay
 	else:
@@ -61,7 +61,7 @@ func advance(delta: float) -> void:
 	# 移動処理中に反復対象が変わらないよう、すべての移動が終わってから退出を処理する。
 	for index in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[index]
-		if boundary.has_exited(enemy.global_position, enemy.radius):
+		if boundary.has_exited(enemy.center_position, enemy.radius):
 			enemy.finish(Enemy.ExitReason.ESCAPED)
 	spawner.advance(delta)
 	if _shockwaves.get_child_count() > 0:
@@ -83,7 +83,7 @@ func reset_ball() -> void:
 
 ## 予測した打球の方向付き速度をワールド座標系で返す。予測できない場合はゼロベクトルを返す。
 func predict_shot() -> Vector2:
-	return $LowResolutionLayer/ShotGuide.predict_shot()
+	return $Playfield/ShotGuide.predict_shot()
 
 
 func _advance_enemies(delta: float, _swings: Array[PinballFlipper.Swing]) -> void:
@@ -105,11 +105,11 @@ func _can_spawn_enemy(point: Vector2, radius: float) -> bool:
 	query.collision_mask = 1 << 0 # playfield
 	if not ball.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return false
-	if ball.active and point.distance_to(ball.global_position) < shape.radius + ball.radius:
+	if ball.active and point.distance_to(ball.center_position) < shape.radius + ball.radius:
 		return false
 	# 成長中の敵も出現位置を確保する。
 	for enemy: Enemy in enemies:
-		if point.distance_to(enemy.global_position) < shape.radius + enemy.radius:
+		if point.distance_to(enemy.center_position) < shape.radius + enemy.radius:
 			return false
 	return true
 

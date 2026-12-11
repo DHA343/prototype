@@ -30,6 +30,8 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if _history.is_empty() and get_point_count() == 0:
 		return
+	# top_level の軌跡がボール本体に重ならないよう、一段奥に描く。
+	z_index = _ball.z_index - 1
 	var samples := _history.visible_samples(_ball.get_interpolation_delay(), lifetime, width_hold)
 	var centers := PackedVector2Array()
 	var profile := PackedVector2Array()

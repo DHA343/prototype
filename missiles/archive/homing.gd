@@ -123,7 +123,7 @@ func _advance_flight(delta: float) -> void:
 	if is_instance_valid(_departing_target):
 		var target := get_target()
 		var reached_distance := global_position.distance_to(
-			_departing_target.global_position) >= _departure_end_distance
+			_departing_target.center_position) >= _departure_end_distance
 		if target != _departing_target or (reached_distance and _age >= _departure_end_age):
 			_departing_target = null
 	super._advance_flight(delta)
@@ -133,7 +133,7 @@ func _on_hit(enemy: Enemy) -> void:
 	if state != State.HOMING or enemy != get_target() or is_instance_valid(_departing_target):
 		return
 	_departing_target = enemy
-	_departure_end_distance = global_position.distance_to(enemy.global_position) + departure_distance
+	_departure_end_distance = global_position.distance_to(enemy.center_position) + departure_distance
 	_departure_end_age = _age + UNLIMITED_DEPARTURE_DURATION if max_turn_speed <= 0.0 else _age
 
 

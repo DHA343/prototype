@@ -10,6 +10,7 @@ const STROKE: Color = Color(1.0, 0.73, 0.28)
 const FILL: Color = Color(1.0, 0.73, 0.28, 0.25)
 const STROKE_WIDTH: float = 3.0
 
+@export var playfield_visual: Node2D
 @export var boundary_visual: CanvasItem
 @export var enemy_visuals: CanvasItem
 @export var background_visual: CanvasLayer
@@ -17,23 +18,15 @@ const STROKE_WIDTH: float = 3.0
 var _display_mode: DisplayMode = DisplayMode.NORMAL
 var _collisions: Array[CollisionShape2D]
 var _boundary_alpha: float
-var _enemies_visible: bool
+var _playfield_visible: bool
 var _background_visible: bool
-var _playfield_viewport: Viewport
-var _playfield_mask: int
-
-@onready var _playfield: CanvasLayer = get_parent()
 
 
 func _ready() -> void:
-	_collisions.assign(_playfield.find_children("*", "CollisionShape2D"))
+	_collisions.assign(playfield_visual.find_children("*", "CollisionShape2D"))
 	_boundary_alpha = boundary_visual.self_modulate.a
-	_enemies_visible = enemy_visuals.visible
+	_playfield_visible = playfield_visual.visible
 	_background_visible = background_visual.visible
-	# LowResolutionLayer は自身の _ready() で描画用の Viewport を生成する。
-	await _playfield.ready
-	_playfield_viewport = _playfield.custom_viewport as Viewport
-	_playfield_mask = _playfield_viewport.canvas_cull_mask
 	_apply_display_mode()
 
 
@@ -76,10 +69,8 @@ func _apply_display_mode() -> void:
 	set_process(visible)
 	# 通常の壁はオーバーレイと同じ線分を描画する。
 	boundary_visual.self_modulate.a = 0.0 if visible else _boundary_alpha
-	# 敵は LowResolutionLayer のキャンバス外にあり、メインの Viewport に描画される。
-	enemy_visuals.visible = _enemies_visible and not collision_only
+	playfield_visual.visible = _playfield_visible and not collision_only
 	background_visual.visible = _background_visible and not collision_only
-	_playfield_viewport.canvas_cull_mask = visibility_layer if collision_only else _playfield_mask
 
 
 func _draw_shape(shape: Shape2D) -> void:

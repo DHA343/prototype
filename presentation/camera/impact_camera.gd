@@ -2,7 +2,7 @@ class_name ImpactCamera
 extends Camera2D
 
 @export_range(0.01, 0.5, 0.01, "suffix:s") var shake_duration: float = 0.16
-@export var shake_amplitude: Vector2 = Vector2(9.0, 6.0)
+@export var shake_amplitude: Vector2 = Vector2(24.0, 16.0)
 
 var _noise := FastNoiseLite.new()
 var _phase: float = 0.0

@@ -18,7 +18,7 @@ func _run() -> void:
 	(_main.get_node("EnemySpawner") as EnemySpawner).enabled = false
 	root.add_child(_main)
 	_main.set_physics_process(false)
-	_main.get_node("LowResolutionLayer/ShotGuide").set_physics_process(false)
+	_main.get_node("Playfield/ShotGuide").set_physics_process(false)
 	_flippers = _main.flippers
 	await physics_frame
 	await physics_frame
@@ -50,11 +50,11 @@ func _test_whole_update() -> void:
 	_main.place_ball(Vector2(960, 650))
 	Input.action_press(&"pinball_left")
 	for delta: float in [1.0 / 60.0, 1.0 / 30.0]:
-		var start := ball.global_position
+		var start := ball.center_position
 		var outgoing := ball.velocity + Vector2.DOWN * ball.gravity * delta
 		_main.advance(delta)
 		_check(ball.velocity.is_equal_approx(outgoing)
-			and ball.global_position.is_equal_approx(start + outgoing * delta),
+			and ball.center_position.is_equal_approx(start + outgoing * delta),
 			"Main must integrate one whole update at the caller's delta")
 	Input.action_release(&"pinball_left")
 	_flippers.raise_speed = 600.0
@@ -354,7 +354,7 @@ func _test_recovery_then_sweep() -> void:
 
 func _test_prediction() -> void:
 	var ball := _main.ball
-	var guide := _main.get_node("LowResolutionLayer/ShotGuide")
+	var guide := _main.get_node("Playfield/ShotGuide")
 	_main.reset_ball()
 	ball.gravity = 0.0
 	for side: int in 2:
@@ -366,11 +366,12 @@ func _test_prediction() -> void:
 		_main.place_ball(start, velocity)
 		var left := _flippers.items[0].global_transform
 		var right := _flippers.items[1].global_transform
+		var ball_transform := ball.global_transform
 		var guide_velocity: Vector2 = _main.predict_shot()
 		guide._physics_process(STEP)
 		_check(guide_velocity != Vector2.ZERO and guide._shot_velocity == guide_velocity,
 			"Shot guide shows a directed shot for either flipper")
-		_check(ball.global_position == start and ball.velocity == velocity
+		_check(ball.global_transform == ball_transform and ball.velocity == velocity
 			and left == _flippers.items[0].global_transform and right == _flippers.items[1].global_transform
 			and not _flippers.is_target_disabled(ball.get_instance_id())
 			and ball.get_collision_exceptions().is_empty(), "Prediction leaves the live state unchanged")
@@ -430,7 +431,7 @@ func _test_prediction_blockers() -> void:
 	_check(_main.predict_shot() == Vector2.ZERO, "A wall reached before the flipper hides the guide")
 	wall.free()
 
-	var bumper := _main.get_node("LowResolutionLayer/Bumper") as PinballBumper
+	var bumper := _main.get_node("Playfield/Bumper") as PinballBumper
 	var old_position := bumper.global_position
 	bumper.radius = 18.0
 	bumper.global_position = start - normal * 45.0
@@ -439,9 +440,9 @@ func _test_prediction_blockers() -> void:
 	bumper.global_position = old_position
 
 	var enemy := preload("res://enemies/enemy.tscn").instantiate() as Enemy
-	_main.get_node("Enemies").add_child(enemy)
+	_main.get_node("Playfield/Actors/Enemies").add_child(enemy)
 	enemy.radius = 12.0
-	enemy.global_position = start - normal * 39.0
+	enemy.center_position = start - normal * 39.0
 	await physics_frame
 	_check(_main.predict_shot() != Vector2.ZERO, "An Enemy before the flipper leaves the guide visible")
 	enemy.free()
@@ -505,7 +506,7 @@ func _make_wall(point: Vector2, normal: Vector2) -> StaticBody2D:
 	segment.b = -segment.a
 	shape.shape = segment
 	wall.add_child(shape)
-	_main.get_node("LowResolutionLayer").add_child(wall)
+	_main.get_node("Playfield").add_child(wall)
 	wall.global_position = point
 	return wall
 
@@ -517,7 +518,7 @@ func _make_mover(radius: float) -> MotionProbe:
 	var collision := CollisionShape2D.new()
 	collision.shape = CircleShape2D.new()
 	body.add_child(collision)
-	_main.get_node("LowResolutionLayer").add_child(body)
+	_main.get_node("Playfield").add_child(body)
 	var motion := MotionProbe.new(body)
 	motion.gravity = 0.0
 	motion.max_speed = 3600.0
@@ -528,7 +529,7 @@ func _make_mover(radius: float) -> MotionProbe:
 
 
 func _exclude_board(body: CharacterBody2D) -> void:
-	var playfield := _main.get_node("LowResolutionLayer")
+	var playfield := _main.get_node("Playfield")
 	for item: StaticBody2D in playfield.find_children("*", "StaticBody2D", true, false):
 		if not item is PinballFlipper:
 			body.add_collision_exception_with(item)

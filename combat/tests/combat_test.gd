@@ -168,7 +168,7 @@ func _test_position_recovery() -> void:
 	_lab.place_ball(start)
 	await physics_frame
 	_lab.ball.advance(0.01)
-	var end := _lab.ball.global_position
+	var end := _lab.ball.center_position
 	_check(start.distance_to(end) > 24.0, "Recovery crosses a gap wider than the attack diameter")
 	var enemy := _enemy(start.lerp(end, 0.5))
 	enemy.radius = 6.0
@@ -214,6 +214,7 @@ func _test_recovery_contact_time() -> void:
 		var wall_times: Array[float] = []
 		var first_segment: Array[float] = []
 		var motion := PinballMotion.new(ball)
+		motion.center_offset = Vector2.UP * ball.radius
 		motion.gravity = 0.0
 		motion.boundary = _lab.boundary
 		motion.flippers = _lab.flippers
@@ -233,7 +234,7 @@ func _test_recovery_contact_time() -> void:
 
 	var enemy := _enemy(Vector2(1050, 700))
 	enemy.radius = 6.0
-	var hit_x := enemy.global_position.x - (enemy.radius + ball.radius)
+	var hit_x := enemy.center_position.x - (enemy.radius + ball.radius)
 	var hit_time := (hit_x - corrected_start.x) / velocity.x
 	var previous_damage := ball.damage
 	ball.damage = 1.0
@@ -278,12 +279,12 @@ func _test_missiles() -> void:
 	var missile := _missile(start, 1)
 	var impacts: Array[Vector2] = []
 	missile.impacted.connect(func(point: Vector2, _tint: Color) -> void: impacts.append(point))
-	var stop := near.global_position - Vector2.RIGHT * (near.radius + missile.hit_radius)
+	var stop := near.center_position - Vector2.RIGHT * (near.radius + missile.hit_radius)
 	missile.advance(0.4, _lab.enemies)
 	_check(not missile.active and missile._hit_count == 1 and order == [near],
 		"A one-hit missile ignores a rejected hit and stops at the nearer accepted target")
 	_check(missile.global_position.is_equal_approx(stop) and impacts.size() == 1
-		and impacts[0].is_equal_approx(near.global_position - Vector2.RIGHT * near.radius),
+		and impacts[0].is_equal_approx(near.center_position - Vector2.RIGHT * near.radius),
 		"Missile center stops at contact and the impact appears on the Hurtbox surface")
 	_check(growing.current_health == 100.0, "Rejected missile contacts inflict no damage")
 	order.clear()
@@ -328,8 +329,8 @@ func _test_missile_tracking() -> void:
 
 
 func _test_center_bumper_shockwave() -> void:
-	var bumper := _lab.get_node("LowResolutionLayer/Bumper3") as PinballBumper
-	var wave_parent := _lab.get_node("LowResolutionLayer/Shockwaves")
+	var bumper := _lab.get_node("Playfield/Bumper3") as PinballBumper
+	var wave_parent := _lab.get_node("Playfield/Shockwaves")
 	var center := bumper.global_position
 	var target := _enemy(center + Vector2.DOWN * 140.0)
 	var out_of_range := _enemy(center + Vector2.DOWN * 270.0)
@@ -346,6 +347,21 @@ func _test_center_bumper_shockwave() -> void:
 			and request.world_position == center)
 	_check(bumper_sounds.size() == 2 and bumper_sounds.all(matches_hit),
 		"Enemy and ball bumper hits both request the configured sound at the contact point")
+	var camera := _lab.get_node("Camera2D") as ImpactCamera
+	camera._process(0.01)
+	camera._process(0.01)
+	var shake := camera.offset.abs()
+	_check(shake.length_squared() > 0.0 and shake.x <= camera.shake_amplitude.x
+		and shake.y <= camera.shake_amplitude.y,
+		"A ball hitting the bumper shakes within the current playfield limits")
+	var field := _lab.get_node("Playfield") as Node2D
+	_check(field.get_canvas() == _lab.ball.get_canvas()
+		and not root.canvas_transform.origin.is_zero_approx(),
+		"The playfield and the ball share the camera's canvas")
+	camera._process(camera.shake_duration)
+	camera._process(0.01)
+	_check(camera.offset.is_zero_approx() and root.canvas_transform.origin.is_zero_approx(),
+		"The fixed camera returns to its original position after the shake")
 	_check(wave_parent.get_child_count() == 1, "The center bumper starts one shockwave")
 	var wave := wave_parent.get_child(0) as Shockwave
 	_check(wave.global_position.is_equal_approx(center), "The shockwave starts at the bumper center")
@@ -382,29 +398,14 @@ func _test_hit_feedback() -> void:
 		_check(not number.is_physics_interpolated_and_enabled(),
 			"Damage numbers animate in process time without physics interpolation")
 	var camera := _lab.get_node("Camera2D") as ImpactCamera
-	camera._process(0.01)
-	camera._process(0.01)
-	var shake := camera.offset.abs()
-	_check(shake.length_squared() > 0.0 and shake.x <= camera.shake_amplitude.x
-		and shake.y <= camera.shake_amplitude.y,
-		"A fast accepted ball hit shakes within the current playfield limits")
-	var field := _lab.get_node("LowResolutionLayer") as PixelationLayer
-	field._process(0.0)
-	var source := field.get_node("Source") as SubViewport
-	_check(source.canvas_transform.is_equal_approx(root.canvas_transform)
-		and not root.canvas_transform.origin.is_zero_approx(),
-		"The low-resolution field sees the same moving camera as the main world")
-	camera._process(camera.shake_duration)
-	camera._process(0.01)
-	_check(camera.offset.is_zero_approx() and root.canvas_transform.origin.is_zero_approx(),
-		"The fixed camera returns to its original position after the shake")
-	var ball_position := _lab.ball.global_position
+	_check(camera._shakes.is_empty(), "A fast ball hitting an enemy does not request a camera shake")
+	var ball_position := _lab.ball.center_position
 	var left_flipper := _lab.flippers.items[0]
 	var flipper_tip := left_flipper.tip_position()
 	Input.action_press(&"pinball_left")
 	_lab._physics_process(step)
 	Input.action_release(&"pinball_left")
-	_check(not _lab.ball.global_position.is_equal_approx(ball_position),
+	_check(not _lab.ball.center_position.is_equal_approx(ball_position),
 		"The ball continues moving on the first step after an enemy hit")
 	_check(not left_flipper.tip_position().is_equal_approx(flipper_tip),
 		"Flipper input is processed on the first step after an enemy hit")
@@ -511,7 +512,7 @@ func _visible_damage_numbers(spawner: DamageNumberSpawner) -> Array[DamageNumber
 
 func _enemy(point: Vector2, ready_to_hit: bool = true) -> Enemy:
 	var enemy := ENEMY.instantiate() as Enemy
-	enemy.position = point
+	enemy.position = point + Vector2.DOWN * enemy.radius
 	enemy.move_speed = 0.0
 	_lab.spawner.spawn_parent.add_child(enemy)
 	_lab.spawner.enemy_spawned.emit(enemy)

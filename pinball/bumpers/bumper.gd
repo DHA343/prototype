@@ -15,6 +15,7 @@ signal hit_occurred(point: Vector2, source: CharacterBody2D)
 		queue_redraw()
 @export var hit_sound: SoundCue
 @export var shockwave_scene: PackedScene
+@export_range(0.0, 1.0, 0.01) var shake_strength: float = 0.35
 
 @export_group("Hit Animation")
 @export_range(1.0, 1.5, 0.01) var hit_scale: float = 1.2
@@ -48,6 +49,8 @@ func hit(point: Vector2, source: CharacterBody2D = null) -> void:
 	) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	hit_occurred.emit(point, source)
+	if source is PinballBall:
+		CameraShake.request(shake_strength)
 	if hit_sound != null:
 		Sound.request(SoundRequest.new(hit_sound, point, self))
 

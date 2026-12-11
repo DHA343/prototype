@@ -15,6 +15,8 @@ const SWEEP_SEPARATION: float = Motion.SEPARATION_MARGIN
 
 @export_range(6.0, 36.0, 1.5, "suffix:px") var radius: float = 15.0:
 	set(value):
+		if is_node_ready() and not Engine.is_editor_hint():
+			global_position += global_transform.basis_xform(Vector2.DOWN * (value - radius))
 		radius = value
 		_refresh_shape()
 @export var color: Color = Color(0.94, 0.95, 0.96):
@@ -30,7 +32,6 @@ const SWEEP_SEPARATION: float = Motion.SEPARATION_MARGIN
 @export_range(0.0, 0.033333, 0.000333) var damage_per_speed: float = 0.005 / 3.0
 @export_range(0.0, 3000.0, 30.0, "suffix:px/s") var knockback: float = 300.0
 @export_range(0.0, 2.0, 0.05) var knockback_per_speed: float = 0.2
-@export_range(0.0, 3600.0, 60.0, "suffix:px/s") var shake_start_speed: float = 1500.0
 @export var hit_sound: SoundCue
 
 @export_group("Appearance")
@@ -40,6 +41,13 @@ const SWEEP_SEPARATION: float = Motion.SEPARATION_MARGIN
 		aura_color = value
 		if _aura_outline != null:
 			_aura_outline.tint = value
+
+## ワールド座標上の円の中心。ルート原点は接地点に置く。
+var center_position: Vector2:
+	get:
+		return to_global(Vector2.UP * radius)
+	set(value):
+		global_position = value + global_transform.basis_xform(Vector2.DOWN * radius)
 
 var boundary: PinballBoundary
 var flippers: PinballFlippers
@@ -53,6 +61,7 @@ var _knockback_expires_at: float = -INF
 var _drained_visuals: Array[CanvasItem]
 
 @onready var _collision: CollisionShape2D = $CollisionShape2D
+@onready var _shadow: DropShadow = get_node_or_null("DropShadow") as DropShadow
 @onready var _sphere: BallVisual = get_node_or_null("Sphere") as BallVisual
 @onready var _aura_outline: BallOutline = get_node_or_null("Outline") as BallOutline
 
@@ -76,7 +85,7 @@ func _ready() -> void:
 
 func _draw() -> void:
 	if active and _sphere == null:
-		draw_circle(Vector2.ZERO, radius, color)
+		draw_circle(Vector2.UP * radius, radius, color)
 
 
 func drain() -> void:
@@ -93,7 +102,7 @@ func drain() -> void:
 
 
 func reset_at(point: Vector2, initial_velocity: Vector2 = Vector2.ZERO) -> void:
-	global_position = point
+	center_position = point
 	velocity = initial_velocity.limit_length(max_speed)
 	active = true
 	visible = true
@@ -158,19 +167,10 @@ func _on_segment_traveled(
 		var impulse := direction * (knockback + impact_speed * knockback_per_speed)
 		var hit := HitData.new(self, damage + impact_speed * damage_per_speed,
 			contact.point, reaction, impulse)
-		if contact.hurtbox.receive_hit(hit):
-			_request_hit_shake(impact_speed)
-			if hit_sound != null:
-				Sound.request(SoundRequest.new(hit_sound, contact.point, self))
+		if contact.hurtbox.receive_hit(hit) and hit_sound != null:
+			Sound.request(SoundRequest.new(hit_sound, contact.point, self))
 	if not (end - start).is_zero_approx():
 		traveled.emit(start, end, start_time, end_time)
-
-
-func _request_hit_shake(impact_speed: float) -> void:
-	if impact_speed <= shake_start_speed or max_speed <= shake_start_speed:
-		return
-	var ratio := clampf(inverse_lerp(shake_start_speed, max_speed, impact_speed), 0.0, 1.0)
-	CameraShake.request(pow(ratio, 1.8))
 
 
 func _on_trajectory_changed(is_flip: bool, time_in_step: float, duration: float) -> void:
@@ -190,14 +190,21 @@ func _refresh_shape() -> void:
 	var shape := CircleShape2D.new()
 	shape.radius = radius
 	_collision.shape = shape
+	var local_center := Vector2.UP * radius
+	_collision.position = local_center
+	if _shadow != null:
+		_shadow.size = Vector2(1.5, 0.6) * radius
 	if _sphere != null:
 		_sphere.radius = radius
+		_sphere.position = local_center
 	if _aura_outline != null:
 		_aura_outline.radius = radius
+		_aura_outline.position = local_center
 
 
 func _sync_motion() -> void:
 	_motion.radius = radius
+	_motion.center_offset = Vector2.UP * radius
 	_motion.gravity = gravity
 	_motion.max_speed = max_speed
 	_motion.boundary = boundary

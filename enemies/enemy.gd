@@ -13,6 +13,8 @@ const MAX_CONTACTS: int = 8
 @export_group("Body")
 @export_range(6.0, 72.0, 1.5, "suffix:px") var radius: float = 30.0:
 	set(value):
+		if is_node_ready() and not Engine.is_editor_hint():
+			global_position += global_transform.basis_xform(Vector2.DOWN * (value - radius))
 		radius = value
 		_refresh_shape()
 
@@ -39,6 +41,13 @@ const MAX_CONTACTS: int = 8
 @export_range(10.0, 500.0, 10.0) var spring_stiffness: float = 200.0
 @export_range(0.0, 40.0, 1.0) var spring_damping: float = 10.0
 
+## ワールド座標上の円の中心。ルート原点は接地点に置く。
+var center_position: Vector2:
+	get:
+		return to_global(Vector2.UP * radius)
+	set(value):
+		global_position = value + global_transform.basis_xform(Vector2.DOWN * radius)
+
 var active: bool = true
 var current_health: float = 100.0
 var crowd_motion: Vector2 = Vector2.ZERO
@@ -57,6 +66,7 @@ var _spring_velocity: float = 0.0
 
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var _collision: CollisionShape2D = $CollisionShape2D
+@onready var _shadow: DropShadow = $DropShadow
 
 
 static func hurtboxes(enemies: Array[Enemy]) -> Array[Hurtbox]:
@@ -76,7 +86,8 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var ratio := clampf(current_health / max_health, 0.0, 1.0)
-	draw_circle(Vector2.ZERO, radius * _visual_scale, low_health_color.lerp(full_health_color, ratio))
+	draw_circle(Vector2.UP * radius, radius * _visual_scale,
+		low_health_color.lerp(full_health_color, ratio))
 
 
 func start(routes: EnemyRoutes) -> void:
@@ -150,7 +161,7 @@ func _receive_hit(hit: HitData) -> bool:
 	damaged.emit(hit.damage, hit.point, _knockback_initial if applies_knockback else Vector2.ZERO)
 	if current_health <= 0.0:
 		if death_cue != null:
-			Sound.request(SoundRequest.new(death_cue, global_position, self))
+			Sound.request(SoundRequest.new(death_cue, center_position, self))
 		finish(ExitReason.KILLED)
 	if hit.reaction != HitData.Reaction.DAMAGE:
 		_stagger_remaining = stagger_duration if staggers else 0.0
@@ -172,15 +183,16 @@ func finish(reason: ExitReason) -> void:
 
 func _route_velocity(delta: float) -> Vector2:
 	_repath_remaining -= delta
+	var center := center_position
 	if _routes != null and (_repath_remaining <= 0.0 or _path_revision != _routes.revision):
-		_path = _routes.path_from(global_position, radius)
+		_path = _routes.path_from(center, radius)
 		_path_index = 0
 		_path_revision = _routes.revision
 		_repath_remaining = repath_interval
-	while _path_index < _path.size() and global_position.distance_to(_path[_path_index]) < 3.0:
+	while _path_index < _path.size() and center.distance_to(_path[_path_index]) < 3.0:
 		_path_index += 1
 	if _path_index < _path.size():
-		return global_position.direction_to(_path[_path_index]) * move_speed
+		return center.direction_to(_path[_path_index]) * move_speed
 	return Vector2.ZERO
 
 
@@ -205,3 +217,7 @@ func _refresh_shape() -> void:
 		circle.radius = radius
 		_collision.shape = circle
 		hurtbox.collision.shape = circle
+		var local_center := Vector2.UP * radius
+		_collision.position = local_center
+		hurtbox.position = local_center
+		_shadow.size = Vector2(1.5, 0.6) * radius

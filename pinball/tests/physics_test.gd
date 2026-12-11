@@ -23,11 +23,11 @@ func _run() -> void:
 	layout.name = "Layout"
 	var obstacles := Node2D.new()
 	obstacles.name = "Obstacles"
-	_main.get_node("LowResolutionLayer").add_child(layout)
+	_main.get_node("Playfield").add_child(layout)
 	layout.owner = _main
 	layout.add_child(obstacles)
 	obstacles.owner = _main
-	for child: Node in _main.get_node("LowResolutionLayer").find_children("*", "", true, false):
+	for child: Node in _main.get_node("Playfield").find_children("*", "", true, false):
 		if child is PinballBumper:
 			child.hit_sound = null
 			child.owner = null
@@ -102,7 +102,7 @@ func _test_solid_flippers() -> void:
 		_main.place_ball(center + Vector2.UP * 90.0, Vector2.DOWN * 600.0)
 		for _step in 96:
 			_ball.advance(TEST_STEP)
-		_check(_ball.global_position.y > center.y + 90.0,
+		_check(_ball.center_position.y > center.y + 90.0,
 			"Narrow drain remains traversable at root/tip widths %s" % widths)
 		for flipper: PinballFlipper in _main.flippers.items:
 			var middle := flipper.root_surface_position().lerp(flipper.tip_position(), 0.5)
@@ -144,7 +144,7 @@ func _test_solid_flippers() -> void:
 
 
 func _test_authoring() -> void:
-	_check(_main.get_node_or_null("LowResolutionLayer/Table") == null, "One authored scene, no nested table")
+	_check(_main.get_node_or_null("Playfield/Table") == null, "One authored scene, no nested table")
 	_check(not _main.get_node("PostProcessing").enabled, "Decorative effects start disabled")
 	_boundary.width = 1500.0
 	_boundary.height = 1080.0
@@ -165,8 +165,8 @@ func _test_authoring() -> void:
 	_check(ResourceSaver.save(saved, path) == OK, "Lab saves")
 	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var restored := loaded.instantiate()
-	var boundary := restored.get_node("LowResolutionLayer/Boundary") as PinballBoundary
-	var motors := restored.get_node("LowResolutionLayer/Flippers") as PinballFlippers
+	var boundary := restored.get_node("Playfield/Boundary") as PinballBoundary
+	var motors := restored.get_node("Playfield/Flippers") as PinballFlippers
 	for name: String in ["swing_angle", "raise_speed", "return_speed", "root_angle", "tip_angle",
 		"power_equalization", "restitution", "root_width", "tip_width"]:
 		_check(motors.get(name) == _main.flippers.get(name), name + " survives saving on Flippers")
@@ -196,7 +196,7 @@ func _test_boundary_surfaces() -> void:
 	var other := scene.instantiate() as PinballBoundary
 	other.position = Vector2(-4000.0, 0.0)
 	_boundary.get_parent().add_child(other)
-	var overlay := _main.get_node("LowResolutionLayer/CollisionOverlay")
+	var overlay := _main.get_node("CollisionOverlay")
 	var paths: Array[NodePath] = ["Walls", "Lower"]
 	var original: Array[ConcavePolygonShape2D] = []
 	var copies: Array[ConcavePolygonShape2D] = []
@@ -475,7 +475,7 @@ func _test_sides_and_top() -> void:
 			_ball.advance(1.0 / rate)
 			_check(absf(_ball.velocity.y - 1950.0 * bounce) < 0.1,
 				"Wall restitution %.2f controls ceiling reflection at %d Hz" % [bounce, rate])
-			_check(_ball.position.y >= top.y + _ball.radius - 0.1, "Ceiling contains the ball")
+			_check(_ball.center_position.y >= top.y + _ball.radius - 0.1, "Ceiling contains the ball")
 	_boundary.wall_restitution = original_restitution
 	_ball.gravity = 2100.0
 
@@ -841,16 +841,24 @@ func _ray(start: Vector2, end: Vector2) -> Dictionary:
 
 
 func _test_bumper_shockwave(bumper: PinballBumper) -> void:
-	var waves := _main.get_node("LowResolutionLayer/Shockwaves")
+	var waves := _main.get_node("Playfield/Shockwaves")
+	var camera_shake := root.get_node("CameraShake")
+	var shakes: Array[float] = []
+	var record_shake := func(strength: float) -> void: shakes.append(strength)
+	camera_shake.requested.connect(record_shake)
 	var point := bumper.global_position + Vector2(0.0, -bumper.radius)
 	var enemy := Enemy.new()
 	bumper.hit(point, enemy)
 	_check(waves.get_child_count() == 0, "An enemy bumper hit does not start a shockwave")
+	_check(shakes.is_empty(), "An enemy bumper hit does not shake the camera")
 	enemy.free()
 	var approach := point + Vector2.UP * (_ball.radius + 10.0)
 	_main.place_ball(approach, Vector2.DOWN * 1200.0)
 	_main.advance(1.0 / 60.0)
 	_check(waves.get_child_count() == 1, "%s starts one shockwave on a ball hit" % bumper.name)
+	_check(shakes.size() == 1 and is_equal_approx(shakes[0], bumper.shake_strength),
+		"%s requests one camera shake at its configured strength on a ball hit" % bumper.name)
+	camera_shake.requested.disconnect(record_shake)
 	for child: Node in waves.get_children():
 		var wave := child as Shockwave
 		_check(wave != null and wave.global_position.is_equal_approx(bumper.global_position),
@@ -875,7 +883,7 @@ func _test_bumper_and_respawn() -> void:
 	_check(not _ball.active, "Ball drains through the open gap")
 	_main.advance(_main.respawn_delay + 0.05)
 	_check(_ball.active, "Ball respawns")
-	_check(_ball.position.distance_to(Vector2(780.0, 540.0)) < 15.0, "Initial scene placement is the spawn")
+	_check(_ball.center_position.distance_to(Vector2(780.0, 540.0)) < 15.0, "Initial scene placement is the spawn")
 
 
 func _test_layout() -> void:
@@ -895,7 +903,7 @@ func _test_layout() -> void:
 				contacts += 1
 			if _ball.active:
 				_check(_ball.velocity.length() <= _ball.max_speed + 0.1, "Speed cap")
-				_check(absf(_boundary.to_local(_ball.global_position).x) < _boundary.width * 0.5 + 0.1,
+				_check(absf(_boundary.to_local(_ball.center_position).x) < _boundary.width * 0.5 + 0.1,
 					"Ball stays between side boundaries")
 		Input.action_release(&"pinball_left")
 		Input.action_release(&"pinball_right")

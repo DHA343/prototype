@@ -22,9 +22,9 @@ func _run() -> void:
 	layout.name = "Layout"
 	var obstacles := Node2D.new()
 	obstacles.name = "Obstacles"
-	_lab.get_node("LowResolutionLayer").add_child(layout)
+	_lab.get_node("Playfield").add_child(layout)
 	layout.add_child(obstacles)
-	for child: Node in _lab.get_node("LowResolutionLayer").find_children("*", "", true, false):
+	for child: Node in _lab.get_node("Playfield").find_children("*", "", true, false):
 		if child is PinballBumper:
 			child.hit_sound = null
 			child.owner = null
@@ -106,9 +106,9 @@ func _test_routes() -> void:
 		_lab.advance(1.0 / 60.0)
 		if escaped[0] > 0:
 			break
-		for child: Node in _lab.get_node("LowResolutionLayer").find_children("*", "", true, false):
+		for child: Node in _lab.get_node("Playfield").find_children("*", "", true, false):
 			if child is PinballBumper:
-				_check(enemy.global_position.distance_to(child.global_position) >= enemy.radius + child.radius - 0.15,
+				_check(enemy.center_position.distance_to(child.global_position) >= enemy.radius + child.radius - 0.15,
 					"Enemy does not penetrate a bumper while following its path")
 	_check(escaped[0] == 1 and _lab.enemies.is_empty(), "Enemy follows the route and disappears through the hole")
 	var width := _lab.boundary.opening_width
@@ -141,11 +141,11 @@ func _test_walls_and_crowd() -> void:
 	var enemy := _add(left + Vector2(30.6, 0.0))
 	enemy.move_speed = 0.0
 	enemy.prepare(0.2)
-	enemy.hurtbox.receive_hit(HitData.new(_lab, 0.0, enemy.global_position,
+	enemy.hurtbox.receive_hit(HitData.new(_lab, 0.0, enemy.center_position,
 		HitData.Reaction.KNOCKBACK, Vector2.LEFT * 3600.0))
 	for _step in 100:
 		_lab.advance(TEST_STEP)
-		_check(enemy.global_position.x >= left.x + enemy.radius - 0.15,
+		_check(enemy.center_position.x >= left.x + enemy.radius - 0.15,
 			"Knockback is constrained by the side wall")
 	await _clear()
 	var a := _add(left + Vector2(30.6, 0.0))
@@ -153,8 +153,8 @@ func _test_walls_and_crowd() -> void:
 	a.move_speed = 0.0
 	b.move_speed = 0.0
 	_lab.advance(0.5)
-	_check(a.global_position.x >= left.x + a.radius - 0.15, "Crowd correction cannot push an enemy through a wall")
-	_check(a.global_position.distance_to(b.global_position) > 57.0, "Overlapping enemies separate")
+	_check(a.center_position.x >= left.x + a.radius - 0.15, "Crowd correction cannot push an enemy through a wall")
+	_check(a.center_position.distance_to(b.center_position) > 57.0, "Overlapping enemies separate")
 	await _clear()
 
 
@@ -178,7 +178,7 @@ func _test_flippers() -> void:
 			for _step in 40:
 				enemy.prepare(TEST_STEP)
 				enemy.advance(TEST_STEP)
-			_check((enemy.global_position - middle).dot(normal) >= enemy.radius - 0.15,
+			_check((enemy.center_position - middle).dot(normal) >= enemy.radius - 0.15,
 				"Resting and raised flippers block enemies")
 			await _clear()
 	_lab.flippers.reset_input()
@@ -190,9 +190,9 @@ func _test_flippers() -> void:
 	Input.action_press(&"pinball_left")
 	_lab.advance(0.1)
 	Input.action_release(&"pinball_left")
-	var closest := Geometry2D.get_closest_point_to_segment(enemy.global_position,
+	var closest := Geometry2D.get_closest_point_to_segment(enemy.center_position,
 		flipper.global_position, flipper.tip_position())
-	_check(enemy.global_position.distance_to(closest) >= enemy.radius - 0.2,
+	_check(enemy.center_position.distance_to(closest) >= enemy.radius - 0.2,
 		"Moving flipper pushes a stationary enemy clear")
 	await _clear()
 	_lab.flippers.reset_input()
@@ -213,9 +213,9 @@ func _test_flippers() -> void:
 	Input.action_release(&"pinball_left")
 	tangent = (flipper.tip_position() - flipper.global_position).normalized()
 	normal = Vector2(tangent.y, -tangent.x)
-	closest = Geometry2D.get_closest_point_to_segment(enemy.global_position,
+	closest = Geometry2D.get_closest_point_to_segment(enemy.center_position,
 		flipper.global_position, flipper.tip_position())
-	_check((enemy.global_position - closest).dot(normal) >= enemy.radius - 0.2,
+	_check((enemy.center_position - closest).dot(normal) >= enemy.radius - 0.2,
 		"Fast flipper preserves the inside face even for the smallest configured enemy")
 	await _clear()
 	_lab.ball.radius = ball_radius
@@ -233,7 +233,7 @@ func _test_combat() -> void:
 	var hits := [0]
 	enemy.damaged.connect(func(_damage: float, _point: Vector2, _knockback: Vector2) -> void: hits[0] += 1)
 	_lab.ball.max_speed = 3600.0
-	_lab.place_ball(enemy.global_position + Vector2.UP * (_lab.ball.radius + enemy.radius + 6.0), Vector2.DOWN * 1200.0)
+	_lab.place_ball(enemy.center_position + Vector2.UP * (_lab.ball.radius + enemy.radius + 6.0), Vector2.DOWN * 1200.0)
 	_lab.ball.advance(0.02, [], _lab.enemies)
 	_check(_lab.ball.velocity.is_equal_approx(Vector2.DOWN * 1200.0),
 		"Ball passes the enemy at the incoming velocity")
@@ -252,7 +252,7 @@ func _test_combat() -> void:
 		if request.source_id == enemy_id:
 			sound_count[0] += 1
 	sound.requested.connect(count_sound)
-	enemy.hurtbox.receive_hit(HitData.new(_lab, 1000.0, enemy.global_position))
+	enemy.hurtbox.receive_hit(HitData.new(_lab, 1000.0, enemy.center_position))
 	_check(not enemy.active and _lab.enemies.is_empty(), "Death removes the enemy once")
 	_check(sound_count[0] == 1, "Lethal hit requests the archived death sound")
 	enemy.finish(Enemy.ExitReason.ESCAPED)
@@ -263,7 +263,7 @@ func _test_combat() -> void:
 	lethal.move_speed = 0.0
 	lethal.prepare(0.2)
 	_lab.ball.damage = 1000.0
-	_lab.place_ball(lethal.global_position + Vector2.UP * (_lab.ball.radius + lethal.radius + 6.0),
+	_lab.place_ball(lethal.center_position + Vector2.UP * (_lab.ball.radius + lethal.radius + 6.0),
 		Vector2.DOWN * 1200.0)
 	_lab.ball.advance(0.02, [], _lab.enemies)
 	_check(not lethal.active and _lab.ball.velocity.is_equal_approx(Vector2.DOWN * 1200.0),
@@ -304,7 +304,7 @@ func _test_spawn_clock() -> void:
 func _add(point: Vector2) -> Enemy:
 	var enemy := ENEMY.instantiate() as Enemy
 	enemy.death_cue = null
-	enemy.position = point
+	enemy.position = point + Vector2.DOWN * enemy.radius
 	_lab.spawner.spawn_parent.add_child(enemy)
 	_lab.spawner.enemy_spawned.emit(enemy)
 	return enemy

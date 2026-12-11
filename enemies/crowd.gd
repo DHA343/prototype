@@ -18,12 +18,12 @@ func calculate(enemies: Array[Enemy], delta: float, goal: Vector2) -> void:
 		largest_radius = maxf(largest_radius, enemy.radius)
 	var cell_size := largest_radius * 2.0 + avoidance_gap
 	for index in enemies.size():
-		var cell := _cell(enemies[index].global_position, cell_size)
+		var cell := _cell(enemies[index].center_position, cell_size)
 		if not _grid.has(cell):
 			_grid[cell] = []
 		_grid[cell].append(index)
 	for index in enemies.size():
-		var cell := _cell(enemies[index].global_position, cell_size)
+		var cell := _cell(enemies[index].center_position, cell_size)
 		for x in range(cell.x - 1, cell.x + 2):
 			for y in range(cell.y - 1, cell.y + 2):
 				for other: int in _grid.get(Vector2i(x, y), []):
@@ -36,7 +36,7 @@ func calculate(enemies: Array[Enemy], delta: float, goal: Vector2) -> void:
 func _separate(
 	a: Enemy, b: Enemy, index_a: int, index_b: int, delta: float, goal: Vector2,
 ) -> void:
-	var offset := b.global_position - a.global_position
+	var offset := b.center_position - a.center_position
 	var distance := offset.length()
 	var minimum := a.radius + b.radius
 	var avoid := minimum + avoidance_gap
@@ -50,8 +50,8 @@ func _separate(
 	var weight_a := 0.5
 	if a.move_speed > 0.0 and b.move_speed > 0.0:
 		# 敵が1体ずつしか通れない出口で互いに進路を塞いだ場合は、通行に優先順位を付けて解消する。
-		var distance_a := a.global_position.distance_squared_to(goal)
-		var distance_b := b.global_position.distance_squared_to(goal)
+		var distance_a := a.center_position.distance_squared_to(goal)
+		var distance_b := b.center_position.distance_squared_to(goal)
 		var a_first := distance_a < distance_b or (is_equal_approx(distance_a, distance_b)
 			and a.get_instance_id() < b.get_instance_id())
 		weight_a = 0.0 if a_first else 1.0

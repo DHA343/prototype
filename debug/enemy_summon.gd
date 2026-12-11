@@ -12,7 +12,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 	var enemy := spawner.enemy_scene.instantiate() as Enemy
 	assert(enemy != null, "Enemy scene must have an Enemy root.")
-	enemy.position = spawner.spawn_parent.to_local(get_global_mouse_position())
+	var point := spawner.spawn_parent.to_local(get_global_mouse_position())
+	enemy.position = point + Vector2.DOWN * enemy.radius
 	spawner.spawn_parent.add_child(enemy)
 	spawner.enemy_spawned.emit(enemy)
 	get_viewport().set_input_as_handled()

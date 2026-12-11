@@ -41,7 +41,7 @@ func _spawn_one() -> void:
 			var point := spawn_area.random_point(enemy.radius)
 			if not _can_spawn.call(point, enemy.radius):
 				continue
-			enemy.position = spawn_parent.to_local(point)
+			enemy.position = spawn_parent.to_local(point) + Vector2.DOWN * enemy.radius
 			spawn_parent.add_child(enemy)
 			enemy_spawned.emit(enemy)
 			return

@@ -7,6 +7,8 @@ const CONTACT_MARGIN: float = 0.03
 const SEPARATION_MARGIN: float = 0.15
 
 var body: CharacterBody2D
+## ボディのローカル座標で表した、スイープに使う円の中心。
+var center_offset: Vector2 = Vector2.ZERO
 var radius: float = 15.0
 var gravity: float = 2100.0
 var max_speed: float = 1950.0
@@ -18,6 +20,12 @@ var trajectory_changed: Callable
 var elapsed_in_step: float = 0.0
 ## 過去の実験用フィクスチャーは、独自のめり込み解消処理を指定できる。
 var separate_new_contacts: bool = true
+var _center_position: Vector2:
+	get:
+		return body.to_global(center_offset)
+	set(value):
+		body.global_position = value - body.global_transform.basis_xform(center_offset)
+
 var _native_collision := KinematicCollision2D.new()
 var _guard_exceptions: Array[PinballFlipper] = []
 
@@ -69,7 +77,7 @@ func advance_motion(delta: float, swings: Array[PinballFlipper.Swing]) -> void:
 	body.velocity = step_velocity(body.velocity, delta)
 	var remaining := delta
 	var swept := not swings.is_empty()
-	var update_start := body.global_position
+	var update_start := _center_position
 	var segment_end := update_start
 	for _index in MAX_CONTACTS:
 		var motion := body.velocity * remaining
@@ -81,9 +89,9 @@ func advance_motion(delta: float, swings: Array[PinballFlipper.Swing]) -> void:
 		var elapsed := delta - remaining
 		if recovery != Vector2.ZERO:
 			if segment_traveled.is_valid():
-				var before := body.global_position
+				var before := _center_position
 				segment_traveled.call(before, before, elapsed, elapsed)
-			body.global_position += recovery
+			_center_position += recovery
 			body.force_update_transform()
 
 		var collision_time := remaining
@@ -92,12 +100,12 @@ func advance_motion(delta: float, swings: Array[PinballFlipper.Swing]) -> void:
 				travel.dot(motion) / motion.length_squared(), 0.0, 1.0)
 		var hit := {}
 		if swept and not flippers.is_target_disabled(body.get_instance_id()):
-			hit = flippers.first_contact(swings, body.global_position, body.velocity,
+			hit = flippers.first_contact(swings, _center_position, body.velocity,
 				radius, elapsed, collision_time)
 		var flipper_first: bool = not hit.is_empty() and (not collided or hit.time < collision_time)
 		var travel_time: float = hit.time if flipper_first else collision_time
 		elapsed_in_step = elapsed + travel_time
-		var segment_start := body.global_position
+		var segment_start := _center_position
 		segment_end = segment_start + (body.velocity * travel_time if flipper_first else travel)
 		if segment_traveled.is_valid():
 			segment_traveled.call(segment_start, segment_end, elapsed, elapsed_in_step)
@@ -107,7 +115,7 @@ func advance_motion(delta: float, swings: Array[PinballFlipper.Swing]) -> void:
 			apply_swept_contact(hit)
 		else:
 			if segment_end != segment_start:
-				body.global_position = segment_end
+				_center_position = segment_end
 				body.force_update_transform()
 			if not collided:
 				break
@@ -116,14 +124,14 @@ func advance_motion(delta: float, swings: Array[PinballFlipper.Swing]) -> void:
 		body.velocity = body.velocity.limit_length(max_speed)
 		if remaining < 0.000001:
 			break
-	if segment_traveled.is_valid() and not (segment_end - body.global_position).is_zero_approx():
-		var point := body.global_position
+	if segment_traveled.is_valid() and not (segment_end - _center_position).is_zero_approx():
+		var point := _center_position
 		segment_traveled.call(point, point, elapsed_in_step, elapsed_in_step)
 
 
 func apply_swept_contact(hit: Dictionary) -> void:
 	var offset := contact_separation(hit)
-	body.global_position += body.velocity * hit.time + offset
+	_center_position += body.velocity * hit.time + offset
 	body.force_update_transform()
 	_respond_to_flipper(hit)
 
@@ -132,7 +140,7 @@ func contact_separation(hit: Dictionary) -> Vector2:
 	if hit.get("normal_separation", false):
 		return (hit.normal as Vector2) * (maxf(hit.depth, 0.0) + SEPARATION_MARGIN)
 	var item: PinballFlipper = hit.flipper
-	return item.separation_for(body.global_position + body.velocity * hit.time,
+	return item.separation_for(_center_position + body.velocity * hit.time,
 		radius, hit, SEPARATION_MARGIN)
 
 
@@ -179,7 +187,7 @@ func _is_new_contact(hit: Dictionary, update_start: Vector2, elapsed: float) -> 
 	var item := swing.flipper
 	if not item._contact_at(update_start, radius, swing.pose_at(0.0), 0.0, 0.0).is_empty():
 		return false
-	var interval_start := body.global_position
+	var interval_start := _center_position
 	# めり込みの解消は移動時間を消費せず、次の区間の開始位置を変えることがある。
 	return (elapsed == 0.0 and interval_start == update_start) or item._contact_at(
 		interval_start, radius, swing.pose_at(elapsed), 0.0, 0.0).is_empty()

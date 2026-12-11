@@ -15,7 +15,7 @@ func predict(ball: PinballBall, flippers: PinballFlippers) -> Vector2:
 		return Vector2.ZERO
 
 	var horizon := flippers.swing_angle / flippers.raise_speed
-	var position := ball.global_position
+	var position := ball.center_position
 	var reach := ball.radius + ball.max_speed * horizon
 	var reachable := false
 	for swing: PinballFlipper.Swing in swings:

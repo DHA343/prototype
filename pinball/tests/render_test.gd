@@ -14,23 +14,22 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	main.set_physics_process(false)
-	var field := main.get_node("LowResolutionLayer") as PixelationLayer
-	var field_output := field.get_node("Image") as CanvasLayer
+	var field := main.get_node("Playfield") as Node2D
 	var post := main.get_node("PostProcessing") as PostProcessing
+	post.enabled = false
 	var background_720p: Image
 	for size: Vector2i in [Vector2i(640, 360), Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = size
 		# 描画の有無は、同じ座標・解像度の背景だけを描いた画像と比較する。
-		field_output.hide()
+		field.hide()
 		await _draw_frames()
 		var background := root.get_texture().get_image()
-		field_output.show()
+		field.show()
 		await _draw_frames()
 		var output := root.get_texture().get_image()
 		var scale := float(size.x) / 1920.0
 		_check(output.get_size() == size, "Output size")
-		_check(field.get_node("Source").size == Vector2i(640, 360), "Fixed 640x360 playfield")
-		_check(not post.enabled, "No decorative post-processing by default")
+		_check(field.get_canvas() == main.ball.get_canvas(), "Playfield uses the main canvas")
 		for side: int in 2:
 			var connection := main.boundary.connection_position(side)
 			for ratio: float in [0.35, 0.5, 0.65]:
@@ -83,6 +82,8 @@ func _run() -> void:
 	post.enabled = false
 	await _draw_frames()
 	await _test_shot_guide(main)
+	await _test_actor_order(main)
+	await _test_trail_order(main)
 	for failure: String in _failures:
 		printerr("FAIL: " + failure)
 	print("Render failures: ", _failures.size())
@@ -104,12 +105,82 @@ func _test_shot_guide(main: PinballLab) -> void:
 	if predicted == Vector2.ZERO:
 		return
 	await _draw_frames()
-	var sample := (ball.global_position + predicted.normalized() * 100.0) * (2.0 / 3.0)
+	var sample := (ball.center_position + predicted.normalized() * 100.0) * (2.0 / 3.0)
 	var visible := _brightness(root.get_texture().get_image(), sample, 4.0)
 	main.flippers.disable_target(ball)
 	await _draw_frames()
 	var hidden := _brightness(root.get_texture().get_image(), sample, 4.0)
 	_check(visible > hidden + 0.12, "Guide pixels disappear when guard 3 disables the shot")
+
+
+func _test_actor_order(main: PinballLab) -> void:
+	var enemy := preload("res://enemies/enemy.tscn").instantiate() as Enemy
+	main.spawner.spawn_parent.add_child(enemy)
+	enemy.prepare(enemy.grow_duration)
+	var center := Vector2(840, 570)
+	var sample := Vector2i(center * (2.0 / 3.0))
+	main.place_ball(center)
+	enemy.hide()
+	await _draw_frames()
+	var ball_color := root.get_texture().get_image().get_pixelv(sample)
+	enemy.show()
+	for offset: float in [4.0, 10.0]:
+		enemy.center_position = center + Vector2.UP * offset
+		enemy.reset_physics_interpolation()
+		await _draw_frames()
+		_check(root.get_texture().get_image().get_pixelv(sample).is_equal_approx(ball_color),
+			"The ball is in front on either side of the enemy's feet")
+
+	enemy.queue_free()
+	var shadow := main.ball.get_node("DropShadow") as Node2D
+	var shadow_pixel := Vector2i((shadow.global_position + Vector2.DOWN * 4.0) * (2.0 / 3.0))
+	await _draw_frames()
+	var shadow_color := root.get_texture().get_image().get_pixelv(shadow_pixel)
+	shadow.hide()
+	await _draw_frames()
+	var floor_color := root.get_texture().get_image().get_pixelv(shadow_pixel)
+	_check(shadow_color.get_luminance() < floor_color.get_luminance(),
+		"The ball casts an ellipse on the ground at its feet")
+	shadow.show()
+
+
+func _test_trail_order(main: PinballLab) -> void:
+	var enemy := preload("res://enemies/enemy.tscn").instantiate() as Enemy
+	main.spawner.spawn_parent.add_child(enemy)
+	enemy.prepare(enemy.grow_duration)
+	var center := Vector2(840, 570)
+	enemy.center_position = center
+	enemy.reset_physics_interpolation()
+	var ball_center := center + Vector2.RIGHT * 72.0
+	main.place_ball(ball_center)
+	var trail := main.ball.get_node("Trail") as Line2D
+	trail.set_physics_process(false)
+	var sample := Vector2i(center * (2.0 / 3.0))
+	var ball_sample := Vector2i(ball_center * (2.0 / 3.0))
+	await _draw_frames()
+	var before_trail := root.get_texture().get_image()
+	var enemy_color := before_trail.get_pixelv(sample)
+	var ball_color := before_trail.get_pixelv(ball_sample)
+	main.ball.traveled.emit(
+		center + Vector2.LEFT * 32.0, ball_center + Vector2.RIGHT * 32.0, -0.02, -0.02)
+	await _draw_frames()
+	var with_trail := root.get_texture().get_image()
+	var trail_color := with_trail.get_pixelv(sample)
+	_check(not trail_color.is_equal_approx(enemy_color), "The ball trail renders in front of the enemy")
+	_check(with_trail.get_pixelv(ball_sample).is_equal_approx(ball_color),
+		"The ball renders in front of its own trail")
+	var ball_z := main.ball.z_index
+	main.ball.z_index = -2
+	await _draw_frames()
+	_check(root.get_texture().get_image().get_pixelv(sample).is_equal_approx(enemy_color),
+		"The trail follows changes to the ball's draw order")
+	main.ball.z_index = ball_z
+	main.ball.drain()
+	await _draw_frames()
+	_check(root.get_texture().get_image().get_pixelv(sample).is_equal_approx(trail_color),
+		"The trail remains at its world position after the ball drains")
+	trail.set_physics_process(true)
+	enemy.queue_free()
 
 
 func _draw_frames() -> void:

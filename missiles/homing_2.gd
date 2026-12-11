@@ -21,7 +21,7 @@ func spawn(origin: Vector2, initial_velocity: Vector2, seed_value: float) -> voi
 func _move(delta: float) -> void:
 	var target := get_target()
 	if target != null and (not _can_rehit(target)
-		or global_position.distance_squared_to(target.global_position) >= search_radius * search_radius):
+		or global_position.distance_squared_to(target.center_position) >= search_radius * search_radius):
 		target = null
 	if target == null and _age >= _search_at:
 		target = _find_target(search_radius)
