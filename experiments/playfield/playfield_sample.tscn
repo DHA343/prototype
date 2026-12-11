@@ -1,148 +1,121 @@
-[gd_scene format=3 uid="uid://8sbvto42l85e"]
+[gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://cni0y4imp8kna" path="res://experiments/playfield/wall.gd" id="1_wall"]
-[ext_resource type="Script" uid="uid://b716f37lvkona" path="res://experiments/playfield/wall_outline.gd" id="2_outline"]
-[ext_resource type="Script" uid="uid://dkqd171vy3nbn" path="res://experiments/playfield/flipper.gd" id="3_flipper"]
+[ext_resource type="Script" path="res://experiments/playfield/wall.gd" id="1_wall"]
+[ext_resource type="Script" path="res://experiments/playfield/wall_outline.gd" id="2_outline"]
+[ext_resource type="Script" path="res://experiments/playfield/flipper.gd" id="3_flipper"]
 [ext_resource type="PackedScene" path="res://experiments/playfield/bumper.tscn" id="4_bumper"]
-[ext_resource type="Script" uid="uid://b7elqbknq27vl" path="res://experiments/playfield/editor/mirror_pair.gd" id="5_pair"]
 
-[sub_resource type="Resource" id="Resource_eaggu"]
+[sub_resource type="Resource" id="Half_OuterCap"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(3.005249, -26.29602, -83.395935, -347.17505, -11.893341, -497.52368, 248, -484)
-incoming = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
-outgoing = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
-radii = PackedFloat32Array(0, 38, 31, 0)
+points = PackedVector2Array(-245, 218, -245, -114)
+radii = PackedFloat32Array(0, 0)
+bulges = PackedFloat32Array(0, 0)
 
-[sub_resource type="Resource" id="Resource_1ww83"]
+[sub_resource type="Resource" id="Half_InnerIsland"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(-3.005249, -26.29602, 83.395935, -347.17505, 11.893341, -497.52368, -248, -484)
-incoming = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
-outgoing = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
-radii = PackedFloat32Array(0, 38, 31, 0)
+points = PackedVector2Array(0, -161, -42, -126, -29, -78, 0, -62)
+radii = PackedFloat32Array(8, 15, 14, 10)
+bulges = PackedFloat32Array(0, 0, 0, 0)
 
-[sub_resource type="Resource" id="Resource_qxlye"]
+[sub_resource type="Resource" id="Outline_OuterCap"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(0, 0, 48, 116, 143, 156)
-incoming = PackedVector2Array(0, 0, -29, -27, -50, -25)
-outgoing = PackedVector2Array(-7.5131226, 85.686584, 25, 22, 0, 0)
-radii = PackedFloat32Array(0, 0, 0)
+points = PackedVector2Array(-245, 218, -245, -114, 245, -114, 245, 218)
+radii = PackedFloat32Array(0, 0, 0, 0)
+bulges = PackedFloat32Array(0, -1, 0, 0)
 
-[sub_resource type="Resource" id="Resource_ojirw"]
+[sub_resource type="Resource" id="Outline_InnerIsland"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(0, 0, -48, 116, -143, 156)
-incoming = PackedVector2Array(0, 0, 29, -27, 50, -25)
-outgoing = PackedVector2Array(7.5131226, 85.686584, -25, 22, 0, 0)
-radii = PackedFloat32Array(0, 0, 0)
+points = PackedVector2Array(0, -161, -42, -126, -29, -78, 0, -62, 29, -78, 42, -126)
+radii = PackedFloat32Array(8, 15, 14, 10, 14, 15)
+bulges = PackedFloat32Array(0, 0, 0, 0, 0, 0)
 
-[sub_resource type="Resource" id="Resource_wall_4"]
+[sub_resource type="Resource" id="Outline_LongFillet"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(0, -35, 41, 22, 0, 58, -41, 22)
-incoming = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
-outgoing = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
-radii = PackedFloat32Array(16, 17, 18, 17)
+points = PackedVector2Array(-218, -15, -130, -15, -130, 85, -72, 85)
+radii = PackedFloat32Array(0, 70, 20, 0)
+bulges = PackedFloat32Array(0, 0, 0, 0)
 
-[sub_resource type="Resource" id="Resource_gr8mt"]
+[sub_resource type="Resource" id="Outline_GuideLeft"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(0, 0, 65, -33, 86, -15, 110.836945, 76.42825, 68.763336, 116.247955)
-incoming = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-outgoing = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-radii = PackedFloat32Array(0, 9, 0, 0, 0)
+points = PackedVector2Array(-221, 88, -94, 220)
+radii = PackedFloat32Array(0, 0)
+bulges = PackedFloat32Array(0.26, 0)
 
-[sub_resource type="Resource" id="Resource_3pfcp"]
+[sub_resource type="Resource" id="Outline_GuideRight"]
 resource_local_to_scene = true
 script = ExtResource("2_outline")
-points = PackedVector2Array(0, 0, -65, -33, -86, -15)
-incoming = PackedVector2Array(0, 0, 0, 0, 0, 0)
-outgoing = PackedVector2Array(0, 0, 0, 0, 0, 0)
-radii = PackedFloat32Array(0, 9, 0)
+points = PackedVector2Array(221, 88, 94, 220)
+radii = PackedFloat32Array(0, 0)
+bulges = PackedFloat32Array(-0.26, 0)
 
-[node name="PlayfieldSample" type="Node2D" unique_id=1908853647]
-metadata/playfield_axis_x = 360.0
+[node name="PlayfieldSample" type="Node2D"]
+metadata/_playfield_board = true
+metadata/_playfield_axis_x = 0.0
+metadata/_playfield_pairs = {"guide-left": "guide-right", "flipper-left": "flipper-right", "bumper-left": "bumper-right"}
 
-[node name="OuterLeft" type="StaticBody2D" parent="." unique_id=1946292807]
-position = Vector2(112, 636)
+[node name="OuterCap" type="StaticBody2D" parent="."]
 script = ExtResource("1_wall")
-outline = SubResource("Resource_eaggu")
+outline = SubResource("Outline_OuterCap")
+metadata/_playfield_half = {"outline": SubResource("Half_OuterCap"), "first": false, "last": false, "begin": 0.0, "end": -1.0}
 
-[node name="OuterRight" type="StaticBody2D" parent="." unique_id=1201969026]
-position = Vector2(608, 636)
-script = ExtResource("1_wall")
-outline = SubResource("Resource_1ww83")
-
-[node name="GuideLeft" type="StaticBody2D" parent="." unique_id=761272221]
-position = Vector2(113, 480)
-script = ExtResource("1_wall")
-outline = SubResource("Resource_qxlye")
-
-[node name="GuideRight" type="StaticBody2D" parent="." unique_id=1981876675]
-position = Vector2(607, 480)
-script = ExtResource("1_wall")
-outline = SubResource("Resource_ojirw")
-
-[node name="Island" type="StaticBody2D" parent="." unique_id=777231015]
-position = Vector2(342, 336)
+[node name="InnerIsland" type="StaticBody2D" parent="."]
 script = ExtResource("1_wall")
 closed = true
-outline = SubResource("Resource_wall_4")
+outline = SubResource("Outline_InnerIsland")
+metadata/_playfield_half = {"outline": SubResource("Half_InnerIsland"), "first": true, "last": true, "begin": 0.0, "end": 0.0}
 
-[node name="Deflector" type="StaticBody2D" parent="." unique_id=100562833]
-position = Vector2(195, 424)
+[node name="LongFillet" type="StaticBody2D" parent="."]
 script = ExtResource("1_wall")
-outline = SubResource("Resource_gr8mt")
+outline = SubResource("Outline_LongFillet")
 
-[node name="LeftFlipper" type="StaticBody2D" parent="." unique_id=407956591]
-position = Vector2(256, 636)
-rotation = 0.4636476
-scale = Vector2(0.99999994, 0.99999994)
-script = ExtResource("3_flipper")
+[node name="GuideLeft" type="StaticBody2D" parent="."]
+script = ExtResource("1_wall")
+outline = SubResource("Outline_GuideLeft")
+metadata/_playfield_id = "guide-left"
 
-[node name="RightFlipper" type="StaticBody2D" parent="." unique_id=1593787998]
-position = Vector2(464, 636)
-rotation = 2.6779451
-scale = Vector2(0.99999994, 0.99999994)
+[node name="GuideRight" type="StaticBody2D" parent="."]
+script = ExtResource("1_wall")
+outline = SubResource("Outline_GuideRight")
+metadata/_playfield_id = "guide-right"
+
+[node name="LeftFlipper" type="StaticBody2D" parent="."]
+position = Vector2(-94, 220)
+rotation = 0.29596466790959963
 script = ExtResource("3_flipper")
+length = 89.0
+metadata/_playfield_id = "flipper-left"
+
+[node name="RightFlipper" type="StaticBody2D" parent="."]
+position = Vector2(94, 220)
+rotation = 2.8456279856801934
+script = ExtResource("3_flipper")
+length = 89.0
 direction = 1
 input_side = 1
 body_above_edge = true
+metadata/_playfield_id = "flipper-right"
 
-[node name="FreeFlipper" type="StaticBody2D" parent="." unique_id=273209315]
-position = Vector2(470, 467)
-rotation = -0.25
+[node name="FreeFlipper" type="StaticBody2D" parent="."]
+position = Vector2(118, 129)
+rotation = -0.36
 script = ExtResource("3_flipper")
-length = 76.0
-travel = 32.0
+length = 77.0
+travel = 34.0
 
-[node name="UpperBumper" parent="." unique_id=1222200164 instance=ExtResource("4_bumper")]
-position = Vector2(360, 235)
+[node name="LeftBumper" parent="." instance=ExtResource("4_bumper")]
+position = Vector2(-142, -122)
+metadata/_playfield_id = "bumper-left"
 
-[node name="LeftBumper" parent="." unique_id=725301425 instance=ExtResource("4_bumper")]
-position = Vector2(245, 315)
+[node name="RightBumper" parent="." instance=ExtResource("4_bumper")]
+position = Vector2(142, -122)
+metadata/_playfield_id = "bumper-right"
 
-[node name="RightBumper" parent="." unique_id=1551016769 instance=ExtResource("4_bumper")]
-position = Vector2(475, 337)
-
-[node name="OuterPair" type="Node" parent="." unique_id=1899395724 node_paths=PackedStringArray("source", "target")]
-script = ExtResource("5_pair")
-source = NodePath("../OuterLeft")
-target = NodePath("../OuterRight")
-
-[node name="GuidePair" type="Node" parent="." unique_id=1950834809 node_paths=PackedStringArray("source", "target")]
-script = ExtResource("5_pair")
-source = NodePath("../GuideLeft")
-target = NodePath("../GuideRight")
-
-[node name="FlipperPair" type="Node" parent="." unique_id=147362340 node_paths=PackedStringArray("source", "target")]
-script = ExtResource("5_pair")
-source = NodePath("../LeftFlipper")
-target = NodePath("../RightFlipper")
-
-[node name="DeflectorMirror" type="StaticBody2D" parent="." unique_id=407290094]
-position = Vector2(525, 424)
-script = ExtResource("1_wall")
-outline = SubResource("Resource_3pfcp")
+[node name="CenterBumper" parent="." instance=ExtResource("4_bumper")]
+position = Vector2(19, 22)
+radius = 28.0
